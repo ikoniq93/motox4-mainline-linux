@@ -1,5 +1,8 @@
+From 5aacba409768cc1978e53ea1f12a179ad59596e6 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks, and CSID2/3
+Date: Thu, 24 Dec 2026 20:54:38 -0600
+Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks,
+ and CSID2/3
 
 Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 1. Allocate camss->ispif in camss_probe() for CAMSS_660 so ISPIF is probed,
@@ -15,11 +18,15 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 
 Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
+ .../media/platform/qcom/camss/camss-csiphy.c  |  8 ++++---
+ drivers/media/platform/qcom/camss/camss.c     | 21 +++++++++++++++++--
+ 2 files changed, 24 insertions(+), 5 deletions(-)
+
 diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
-index 539ac4888..e6059003e 100644
+index cdb803843792..63fd5a2791c8 100644
 --- a/drivers/media/platform/qcom/camss/camss-csiphy.c
 +++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
-@@ -180,9 +180,10 @@ static int csiphy_set_clock_rates(struct csiphy_device *csiphy)
+@@ -182,9 +182,10 @@ static int csiphy_set_clock_rates_legacy(struct csiphy_device *csiphy)
  				return -EINVAL;
  			}
  
@@ -32,7 +39,7 @@ index 539ac4888..e6059003e 100644
  			if (ret < 0) {
  				dev_err(dev, "clk set rate failed: %d\n", ret);
  				return ret;
-@@ -606,7 +607,8 @@ int msm_csiphy_subdev_init(struct camss *camss,
+@@ -696,7 +697,8 @@ int msm_csiphy_subdev_init_legacy(struct camss *camss,
  	if (camss->res->version == CAMSS_8x16 ||
  	    camss->res->version == CAMSS_8x39 ||
  	    camss->res->version == CAMSS_8x53 ||
@@ -43,10 +50,10 @@ index 539ac4888..e6059003e 100644
  			devm_platform_ioremap_resource_byname(pdev, res->reg[1]);
  		if (IS_ERR(csiphy->base_clk_mux))
 diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
-index 68491b16d..3317ed70f 100644
+index f8e5cf9f3ff0..0d3b9fe0e8bb 100644
 --- a/drivers/media/platform/qcom/camss/camss.c
 +++ b/drivers/media/platform/qcom/camss/camss.c
-@@ -830,6 +830,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+@@ -820,6 +820,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
  				{ 0 },
  				{ 0 },
  				{ 100000000, 200000000, 269333333 },
@@ -55,7 +62,7 @@ index 68491b16d..3317ed70f 100644
  				{ 0 } },
  		.reg = { "csiphy0", "csiphy0_clk_mux" },
  		.interrupt = { "csiphy0" },
-@@ -849,6 +851,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+@@ -839,6 +841,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
  				{ 0 },
  				{ 0 },
  				{ 100000000, 200000000, 269333333 },
@@ -64,7 +71,7 @@ index 68491b16d..3317ed70f 100644
  				{ 0 } },
  		.reg = { "csiphy1", "csiphy1_clk_mux" },
  		.interrupt = { "csiphy1" },
-@@ -868,6 +872,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+@@ -858,6 +862,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
  				{ 0 },
  				{ 0 },
  				{ 100000000, 200000000, 269333333 },
@@ -73,7 +80,7 @@ index 68491b16d..3317ed70f 100644
  				{ 0 } },
  		.reg = { "csiphy2", "csiphy2_clk_mux" },
  		.interrupt = { "csiphy2" },
-@@ -4699,6 +4705,12 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+@@ -4633,6 +4639,12 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
  {
  	int ret = -EINVAL;
  
@@ -86,7 +93,7 @@ index 68491b16d..3317ed70f 100644
  	if (id < camss->res->vfe_num) {
  		struct vfe_device *vfe = &camss->vfe[id];
  
-@@ -4710,6 +4722,9 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+@@ -4644,6 +4656,9 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
  
  static int vfe_parent_dev_ops_put(struct camss *camss, int id)
  {
@@ -96,7 +103,7 @@ index 68491b16d..3317ed70f 100644
  	if (id < camss->res->vfe_num) {
  		struct vfe_device *vfe = &camss->vfe[id];
  
-@@ -5348,7 +5363,8 @@ static void camss_genpd_cleanup(struct camss *camss)
+@@ -5368,7 +5383,8 @@ static void camss_genpd_cleanup(struct camss *camss)
  	if (camss->genpd_link)
  		device_link_del(camss->genpd_link);
  
@@ -106,13 +113,16 @@ index 68491b16d..3317ed70f 100644
  }
  
  /*
-@@ -5393,7 +5409,8 @@ static int camss_probe(struct platform_device *pdev)
+@@ -5446,7 +5462,8 @@ static int camss_probe(struct platform_device *pdev)
  	if (camss->res->version == CAMSS_8x16 ||
  	    camss->res->version == CAMSS_8x39 ||
  	    camss->res->version == CAMSS_8x53 ||
 -	    camss->res->version == CAMSS_8x96) {
 +	    camss->res->version == CAMSS_8x96 ||
 +	    camss->res->version == CAMSS_660) {
- 		camss->ispif = devm_kcalloc(dev, 1, sizeof(*camss->ispif), GFP_KERNEL);
+ 		camss->ispif = devm_kzalloc_objs(dev, *camss->ispif, 1);
  		if (!camss->ispif)
  			return -ENOMEM;
+-- 
+2.53.0
+

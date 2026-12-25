@@ -1,5 +1,8 @@
+From 930e8f9bd4d37ad2ba5c3e996cbb312f0cd5145f Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP CSI-2 sensor drivers
+Date: Thu, 24 Dec 2026 20:53:58 -0600
+Subject: [PATCH] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP CSI-2
+ sensor drivers
 
 Add V4L2 subdev drivers using V4L2_CCI_I2C for the three Samsung ISOCELL
 MIPI CSI-2 RAW10 camera sensors used on the Motorola Moto X4 (payton):
@@ -9,11 +12,21 @@ MIPI CSI-2 RAW10 camera sensors used on the Motorola Moto X4 (payton):
 
 Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
+ drivers/media/i2c/Kconfig    |   18 +
+ drivers/media/i2c/Makefile   |    3 +
+ drivers/media/i2c/s5k2l7.c   | 1316 ++++++++++++++++++++++++++++++++++
+ drivers/media/i2c/s5k3p8sp.c |  828 +++++++++++++++++++++
+ drivers/media/i2c/s5k4h8.c   |  932 ++++++++++++++++++++++++
+ 5 files changed, 3097 insertions(+)
+ create mode 100644 drivers/media/i2c/s5k2l7.c
+ create mode 100644 drivers/media/i2c/s5k3p8sp.c
+ create mode 100644 drivers/media/i2c/s5k4h8.c
+
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
-index 5c52007f9..1a83e4c03 100644
+index 11c30252540e..f23c331548fb 100644
 --- a/drivers/media/i2c/Kconfig
 +++ b/drivers/media/i2c/Kconfig
-@@ -816,6 +816,24 @@ config VIDEO_S5K6A3
+@@ -858,6 +858,24 @@ config VIDEO_S5K6A3
  	  This is a V4L2 sensor driver for Samsung S5K6A3 raw
  	  camera sensor.
  
@@ -39,10 +52,10 @@ index 5c52007f9..1a83e4c03 100644
  	tristate "Samsung S5KJN1 sensor support"
  	select V4L2_CCI_I2C
 diff --git a/drivers/media/i2c/Makefile b/drivers/media/i2c/Makefile
-index d04bd5724..a784f961d 100644
+index 59e31af457cd..0033114d0896 100644
 --- a/drivers/media/i2c/Makefile
 +++ b/drivers/media/i2c/Makefile
-@@ -132,6 +132,9 @@ obj-$(CONFIG_VIDEO_S5C73M3) += s5c73m3/
+@@ -136,6 +136,9 @@ obj-$(CONFIG_VIDEO_S5C73M3) += s5c73m3/
  obj-$(CONFIG_VIDEO_S5K3M5) += s5k3m5.o
  obj-$(CONFIG_VIDEO_S5K5BAF) += s5k5baf.o
  obj-$(CONFIG_VIDEO_S5K6A3) += s5k6a3.o
@@ -50,14 +63,14 @@ index d04bd5724..a784f961d 100644
 +obj-$(CONFIG_VIDEO_S5K3P8SP) += s5k3p8sp.o
 +obj-$(CONFIG_VIDEO_S5K4H8) += s5k4h8.o
  obj-$(CONFIG_VIDEO_S5KJN1) += s5kjn1.o
+ obj-$(CONFIG_VIDEO_S5KJN5) += s5kjn5.o
  obj-$(CONFIG_VIDEO_SAA6588) += saa6588.o
- obj-$(CONFIG_VIDEO_SAA6752HS) += saa6752hs.o
 diff --git a/drivers/media/i2c/s5k2l7.c b/drivers/media/i2c/s5k2l7.c
 new file mode 100644
-index 000000000..59c0eb4b1
+index 000000000000..7b133f432d64
 --- /dev/null
 +++ b/drivers/media/i2c/s5k2l7.c
-@@ -0,0 +1,1315 @@
+@@ -0,0 +1,1316 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K2L7 12MP Dual-Pixel image sensor driver
@@ -1102,6 +1115,7 @@ index 000000000..59c0eb4b1
 +}
 +
 +static int s5k2l7_set_pad_format(struct v4l2_subdev *sd,
++				const struct v4l2_subdev_client_info *ci,
 +				struct v4l2_subdev_state *state,
 +				struct v4l2_subdev_format *fmt)
 +{
@@ -1180,7 +1194,7 @@ index 000000000..59c0eb4b1
 +		},
 +	};
 +
-+	return s5k2l7_set_pad_format(sd, state, &fmt);
++	return s5k2l7_set_pad_format(sd, NULL, state, &fmt);
 +}
 +
 +static const struct v4l2_subdev_video_ops s5k2l7_video_ops = {
@@ -1375,10 +1389,10 @@ index 000000000..59c0eb4b1
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/media/i2c/s5k3p8sp.c b/drivers/media/i2c/s5k3p8sp.c
 new file mode 100644
-index 000000000..9cf7ae6b3
+index 000000000000..db450282a619
 --- /dev/null
 +++ b/drivers/media/i2c/s5k3p8sp.c
-@@ -0,0 +1,827 @@
+@@ -0,0 +1,828 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K3P8SP 16MP image sensor driver
@@ -1947,6 +1961,7 @@ index 000000000..9cf7ae6b3
 +}
 +
 +static int s5k3p8sp_set_pad_format(struct v4l2_subdev *sd,
++				const struct v4l2_subdev_client_info *ci,
 +				struct v4l2_subdev_state *state,
 +				struct v4l2_subdev_format *fmt)
 +{
@@ -2025,7 +2040,7 @@ index 000000000..9cf7ae6b3
 +		},
 +	};
 +
-+	return s5k3p8sp_set_pad_format(sd, state, &fmt);
++	return s5k3p8sp_set_pad_format(sd, NULL, state, &fmt);
 +}
 +
 +static const struct v4l2_subdev_video_ops s5k3p8sp_video_ops = {
@@ -2208,10 +2223,10 @@ index 000000000..9cf7ae6b3
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/media/i2c/s5k4h8.c b/drivers/media/i2c/s5k4h8.c
 new file mode 100644
-index 000000000..6d9dad7c0
+index 000000000000..5bc003fd8e1c
 --- /dev/null
 +++ b/drivers/media/i2c/s5k4h8.c
-@@ -0,0 +1,931 @@
+@@ -0,0 +1,932 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K4H8 8MP image sensor driver
@@ -2884,6 +2899,7 @@ index 000000000..6d9dad7c0
 +}
 +
 +static int s5k4h8_set_pad_format(struct v4l2_subdev *sd,
++				const struct v4l2_subdev_client_info *ci,
 +				struct v4l2_subdev_state *state,
 +				struct v4l2_subdev_format *fmt)
 +{
@@ -2962,7 +2978,7 @@ index 000000000..6d9dad7c0
 +		},
 +	};
 +
-+	return s5k4h8_set_pad_format(sd, state, &fmt);
++	return s5k4h8_set_pad_format(sd, NULL, state, &fmt);
 +}
 +
 +static const struct v4l2_subdev_video_ops s5k4h8_video_ops = {
@@ -3143,3 +3159,6 @@ index 000000000..6d9dad7c0
 +
 +MODULE_DESCRIPTION("Samsung S5K4H8 8MP image sensor driver");
 +MODULE_LICENSE("GPL");
+-- 
+2.53.0
+
