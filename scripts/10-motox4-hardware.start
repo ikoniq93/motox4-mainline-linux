@@ -42,24 +42,88 @@ if [ -x /usr/bin/qbootctl ]; then
     fi
 fi
 
-# 3. Start Qualcomm DSP support daemons (tqftpserv, diag-router, RAM-backed read-only rmtfs)
+# 3. Start Qualcomm DSP support daemons (mmi_unit_info SMEM, tqftpserv, diag-router, RAM-backed read-only rmtfs)
+modprobe qrtr >/dev/null 2>&1 || true
+modprobe qrtr_smd >/dev/null 2>&1 || true
+modprobe rmtfs_mem >/dev/null 2>&1 || true
+modprobe mmi_unit_info >/dev/null 2>&1 || \
+    insmod "/lib/modules/$(uname -r)/extra/mmi_unit_info.ko" >/dev/null 2>&1 || true
+
+find_part() {
+    if [ -b "/dev/disk/by-partlabel/$1" ]; then
+        printf '%s\n' "/dev/disk/by-partlabel/$1"
+        return 0
+    fi
+    for u in /sys/class/block/mmcblk*p*/uevent; do
+        [ -f "$u" ] || continue
+        if grep -qx "PARTNAME=$1" "$u" 2>/dev/null; then
+            dev="/dev/$(basename "$(dirname "$u")")"
+            [ -b "$dev" ] && { printf '%s\n' "$dev"; return 0; }
+        fi
+    done
+    return 1
+}
+
+P_FS1=$(find_part modemst1 || true)
+P_FS2=$(find_part modemst2 || true)
+P_FSC=$(find_part fsc || true)
+P_FSG=$(find_part fsg_b || find_part fsg_a || true)
+P_PERSIST=$(find_part persist || true)
+
+# Stage Motorola factory RF calibration (shob.bin, dhob.bin, datablock/id_00)
+# from read-only persist:/rfs/msm/mpss into RAM-backed /run/tqftp-rw (/var/lib/tqftpserv)
+# BEFORE tqftpserv/MPSS start, ensuring persist on eMMC is never modified.
+if [ -n "$P_PERSIST" ] && [ ! -f /run/tqftp-rw/shob.bin ]; then
+    mkdir -p /run/tqftp-rw /run/ro-persist
+    if mount -t ext4 -o ro,noload "$P_PERSIST" /run/ro-persist 2>/dev/null; then
+        cp -af /run/ro-persist/rfs/msm/mpss/* /run/tqftp-rw/ 2>/dev/null || true
+        umount /run/ro-persist 2>/dev/null || true
+    fi
+    rmdir /run/ro-persist 2>/dev/null || true
+    chown -R root:root /run/tqftp-rw 2>/dev/null || true
+    chmod -R u+rwX /run/tqftp-rw 2>/dev/null || true
+    rm -rf /var/lib/tqftpserv 2>/dev/null || true
+    ln -sfn /run/tqftp-rw /var/lib/tqftpserv
+fi
+
+# Note: In-kernel qcom_pd_mapper (CONFIG_QCOM_PD_MAPPER) already provides QRTR SERVREG (64)
 pidof tqftpserv >/dev/null 2>&1 || /usr/bin/tqftpserv >/var/log/tqftpserv.log 2>&1 &
 pidof diag-router >/dev/null 2>&1 || /usr/bin/diag-router >/var/log/diag-router.log 2>&1 &
 
-if ! pidof rmtfs >/dev/null 2>&1 && [ -b /dev/disk/by-partlabel/modemst1 ]; then
-    mkdir -p /run/rmtfs-ram
-    dd if=/dev/disk/by-partlabel/modemst1 of=/run/rmtfs-ram/modem_fs1 bs=4096 2>/dev/null || true
-    dd if=/dev/disk/by-partlabel/modemst2 of=/run/rmtfs-ram/modem_fs2 bs=4096 2>/dev/null || true
-    dd if=/dev/disk/by-partlabel/fsc      of=/run/rmtfs-ram/modem_fsc bs=4096 2>/dev/null || true
-    dd if=/dev/disk/by-partlabel/fsg_b    of=/run/rmtfs-ram/modem_fsg bs=4096 2>/dev/null || true
+if ! pidof rmtfs >/dev/null 2>&1 && [ -n "$P_FS1" ] && [ -n "$P_FS2" ]; then
+    mkdir -p /run/rmtfs-ram /run/ro-fsg
+    dd if="$P_FS1" of=/run/rmtfs-ram/modem_fs1 bs=4096 2>/dev/null || true
+    dd if="$P_FS2" of=/run/rmtfs-ram/modem_fs2 bs=4096 2>/dev/null || true
+    [ -n "$P_FSC" ] && dd if="$P_FSC" of=/run/rmtfs-ram/modem_fsc bs=4096 2>/dev/null || true
+
+    # Motorola's fsg_a/fsg_b is an ext4 partition containing signed gzipped EFS
+    # golden images (e.g. payton_na.img.gz for /boot/modem_fsg and 0.img.gz for
+    # /boot/modem_fsg_oem_1 & /boot/modem_fsg_oem_2), NOT a raw EFS image.
+    if [ -n "$P_FSG" ] && mount -t ext4 -o ro,noload "$P_FSG" /run/ro-fsg 2>/dev/null; then
+        RADIO=$(sed -n 's/.*androidboot\.radio=\([^ ]*\).*/\1/p' /proc/cmdline | tr 'A-Z' 'a-z')
+        [ -z "$RADIO" ] && RADIO="na"
+        FSG_GZ="/run/ro-fsg/payton_${RADIO}.img.gz"
+        [ -f "$FSG_GZ" ] || FSG_GZ="/run/ro-fsg/payton_na.img.gz"
+        [ -f "$FSG_GZ" ] && zcat "$FSG_GZ" > /run/rmtfs-ram/modem_fsg 2>/dev/null || true
+        if [ -f /run/ro-fsg/0.img.gz ]; then
+            zcat /run/ro-fsg/0.img.gz > /run/rmtfs-ram/modem_fsg_oem_1 2>/dev/null || true
+            cp -f /run/rmtfs-ram/modem_fsg_oem_1 /run/rmtfs-ram/modem_fsg_oem_2 2>/dev/null || true
+        fi
+        umount /run/ro-fsg 2>/dev/null || true
+    elif [ -n "$P_FSG" ]; then
+        dd if="$P_FSG" of=/run/rmtfs-ram/modem_fsg bs=4096 2>/dev/null || true
+    fi
+    rmdir /run/ro-fsg 2>/dev/null || true
+
     /usr/bin/rmtfs -r -o /run/rmtfs-ram -s >/var/log/rmtfs.log 2>&1 &
     sleep 1
 fi
 
-# 4. Boot ADSP & MPSS (WCN3990 Wi-Fi DSP) in background and auto-connect Wi-Fi if configured
+# 4. Boot ADSP (rmtfs -s starts 4080000.remoteproc MPSS), bring baseband online, start GNSS socket & Wi-Fi
 (
     for rp in /sys/class/remoteproc/remoteproc*; do
         [ -f "$rp/state" ] || continue
+        [ "$(cat "$rp/name" 2>/dev/null)" = "4080000.remoteproc" ] && continue
         if [ "$(cat "$rp/state" 2>/dev/null)" = "offline" ]; then
             printf start > "$rp/state" 2>/dev/null || true
         fi
@@ -74,5 +138,16 @@ fi
             pidof wpa_supplicant >/dev/null 2>&1 || wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf >/var/log/wpa_supplicant.log 2>&1
             pidof dhcpcd >/dev/null 2>&1 || dhcpcd -b wlan0 >/var/log/dhcpcd.log 2>&1
         fi
+    fi
+    if [ -x /usr/bin/qmicli ]; then
+        for i in 1 2 3 4 5 6 7 8; do
+            qmicli -d qrtr://0 --dms-get-operating-mode >/dev/null 2>&1 && break
+            sleep 1
+        done
+        qmicli -d qrtr://0 --dms-set-operating-mode=online >/dev/null 2>&1 || true
+    fi
+    if [ -x /usr/local/bin/motox4-gnss ] && ! pidof motox4-gnss >/dev/null 2>&1; then
+        mkdir -p /var/run
+        /usr/local/bin/motox4-gnss --serve /var/run/gnss-share.sock >/var/log/motox4-gnss.log 2>&1 &
     fi
 ) &
