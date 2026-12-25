@@ -1,9 +1,29 @@
-From 50913b0a909735cbf76379c688f19ba51c83c70e Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From d23c0e2201f08584a7d473dd4765112c86adf0df Mon Sep 17 00:00:00 2001
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 23:06:55 -0600
 Subject: [PATCH] soc: qcom: add Motorola SMEM unit info driver for Hexagon
  MPSS
 
+Motorola Snapdragon 630/660 devices (payton, evert, beckham) share a
+single unified Hexagon MPSS baseband binary containing 19 regional
+SDR660 RF card definitions (e.g. rfc_sdr660_payton_na_*). During boot,
+MPSS reads a struct mmi_unit_info v3 record from Qualcomm SMEM item
+SMEM_ID_VENDOR0 (134) to:
+1. Identify the device model and regional radio SKU (deviceInfo
+   Product:Radio -> RF card selection in mot_model.c / rfcommon_core.c).
+2. Read the unit serial / barcode needed by mot_d_hob_crypto.c to derive
+   the PBKDF2 decryption key for Dynamic HOB (dhob.bin) RF calibration
+   (NV 1877, NV 1878, NV 6828).
+
+Without SMEM_ID_VENDOR0 populated, MPSS logs "mmi_unit_info not found" /
+"Going online is not allowed" and stays locked in offline mode with both
+cellular RF and QMI LOC GNSS disabled.
+
+Add a clean QCOM_MMI_UNIT_INFO driver that populates SMEM_ID_VENDOR0
+from standard /chosen Device Tree properties and bootloader androidboot.*
+parameters.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
  drivers/soc/qcom/Kconfig         |  10 ++
  drivers/soc/qcom/Makefile        |   1 +

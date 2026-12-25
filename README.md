@@ -25,6 +25,20 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **4G LTE Baseband** | Qualcomm Hexagon MPSS + `SDR660` (`rfc_sdr660_payton_na_*`) | `qcom_q6v5_mss` + `mmi_unit_info` (`0012`) + patched `rmtfs` (`44`) & `tqftpserv` (`45`) | Working (`Mode: 'online'`, all 17 NA LTE bands, SIM-less 4G LTE cell camp & network scan; SDM630 IPA v2.6L packet data N/A in mainline) |
 | **GPS / GNSS** | Qualcomm `SDR660` Multi-Constellation GNSS (`GPS` + `GLONASS`) | `motox4-gnss` (`QMI LOC` v2 over `qrtr://0` -> `/var/run/gnss-share.sock`) | Working (`13+` tracked SVs, `3–4 m` 3D fix accuracy, on-demand GeoClue NMEA stream) |
 
+### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
+
+| Subsystem | Hardware on `motorola-payton` | Current Status & Blocker / Next Step |
+| :--- | :--- | :--- |
+| **4G LTE Mobile Data (`wwan0`)** | Qualcomm **`IPA v2.6L`** (`0x14780000` + BAM `@ 0x14784000`) | Not yet working — mainline `qcom_ipa` only supports GSI-based IPA v3.1+; needs BAM-DMA transport + IPA v2.6L offsets (also required for `ModemManager` net-port binding). |
+| **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires Audio bring-up below plus an open-source Qualcomm QMI VoLTE/IMS userspace stack. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
+| **Audio (Speakers / Mic / Jack)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` + `slim@15240000`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | Not yet enabled — mainline codec, amp, SLIMbus, and Q6AFE/ASM/ADM drivers exist; needs DT wiring, `sdm660-madera` ASoC card glue, and ALSA UCM2 profiles. |
+| **Haptics / Vibrator** | PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`) | Not yet enabled — quick DT enablement via mainline `qcom-spmi-haptics`. |
+| **Camera Flash / Torch & RGB LED** | PM660L Dual Flash (`leds@d300`) + PWM Charging LED (`leds@d000`) | Not yet enabled — quick DT enablement via mainline `leds-qcom-flash` & `leds-qcom-lpg` (+ V4L2 flash link to `s5k2l7`). |
+| **Sensors (IMU / ALS / Prox / SAR)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) + Semtech **`SX9310`** SAR (`i2c@c176000 @ 0x28`) | Not yet enabled — `SX9310` uses mainline `sx9310`; IMU/ALS/Proximity require DT `fastrpc` under `&adsp` + `libssc` / `iio-sensor-proxy`. |
+| **NFC** | NXP NCI (`nq@28` on `i2c@c1b6000 @ 0x28`, `BBCLK3`) | Not yet enabled — mainline `nxp-nci-i2c` driver exists; needs DT node on `blsp2_i2c2`. |
+| **Fingerprint Reader** | FPC **`FPC1020`** (`irq = tlmm 72`) | Blocked — SPI bus is XPU-locked to TrustZone (`fpctzappfingerprint.mbn` via QSEECOM). |
+| **USB-C OTG Host & Deep Suspend** | `dwc3@a800000` + PM660 Type-C / RPM sleep | Peripheral mode + fast charging work; OTG host VBUS/role-switch and deep screen-off RPM suspend tuning remain. |
+
 ---
 
 ## Repository Layout
