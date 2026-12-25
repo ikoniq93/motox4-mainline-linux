@@ -1,0 +1,32 @@
+From: Mainline Moto X4 Port <motox4@mainline.local>
+Subject: [PATCH] power: supply: qcom_smbx: clear USBIN_SUSPEND_BIT during hw init
+
+On Motorola SDM630 devices (Moto X4 / payton), the ABL bootloader leaves
+USBIN_SUSPEND_BIT set in USBIN_CMD_IL across warm reboots while a USB-C
+cable is attached. Because smb_init_seq[] sets CHARGING_ENABLE_CMD_BIT
+without clearing USBIN_SUSPEND_BIT, the PM660 charger comes up in
+POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE and drains the battery even
+while connected to USB power.
+
+Clear USBIN_SUSPEND_BIT in smb_init_seq[] so automatic USB charging works
+out of the box on boot.
+---
+diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
+index 98fba5737..943fa3537 100644
+--- a/drivers/power/supply/qcom_smbx.c
++++ b/drivers/power/supply/qcom_smbx.c
+@@ -932,6 +932,14 @@ static const struct smb_init_register smb_init_seq[] = {
+ 	 * Set the enable command only once CHGR_CFG2 has selected software
+ 	 * control, or a charger its watchdog has disabled stays disabled.
+ 	 */
++	/*
++	 * Clear USBIN_SUSPEND_BIT in case the bootloader left USB input
++	 * suspended across reboot (e.g. Motorola ABL on payton), otherwise
++	 * the charger comes up in FORCE_DISCHARGE and drains the battery.
++	 */
++	{ .addr = USBIN_CMD_IL,
++	  .mask = USBIN_SUSPEND_BIT,
++	  .val = 0 },
+ 	{ .addr = CHARGING_ENABLE_CMD,
+ 	  .mask = CHARGING_ENABLE_CMD_BIT,
+ 	  .val = CHARGING_ENABLE_CMD_BIT },

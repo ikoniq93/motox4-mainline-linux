@@ -1,0 +1,113 @@
+From: Mainline Moto X4 Port <motox4@mainline.local>
+Subject: [PATCH] drm/panel: boe-td4300: sequence DISPLAY_ON/OFF with DSI video stream and blank backlight before reset
+
+Fix two visual static glitches on the Motorola Moto X4 (BOE TD4300 1080p
+MIPI DSI video-mode panel):
+
+1. During boot handoff from simpledrm, boe_td4300_probe() asserted the
+   panel hardware reset GPIO while the bootloader-enabled PMI8998 WLED
+   backlight was still lit. Obtain the backlight first and blank it before
+   asserting reset.
+2. Sending MIPI_DCS_SET_DISPLAY_ON in .prepare (before DPU enables the DSI
+   video timing generator) and MIPI_DCS_SET_DISPLAY_OFF in .unprepare
+   (after DPU stops the DSI video stream) caused the video-mode DDIC to
+   scan out 1-2 frames of unsynchronized static on modeset and wake from
+   sleep. Move DISPLAY_ON/OFF into .enable/.disable while the DSI video
+   stream is active.
+---
+diff --git a/drivers/gpu/drm/panel/panel-boe-td4300.c b/drivers/gpu/drm/panel/panel-boe-td4300.c
+index a06d82a2c..62d982a99 100644
+--- a/drivers/gpu/drm/panel/panel-boe-td4300.c
++++ b/drivers/gpu/drm/panel/panel-boe-td4300.c
+@@ -9,6 +9,7 @@
+ // Initialisation and timings transcribed from the vendor device tree on the
+ // device, node qcom,mdss_dsi_mot_boe_520_1080p_vid_v0.
+ 
++#include <linux/backlight.h>
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/module.h>
+@@ -83,9 +84,6 @@ static int boe_td4300_on(struct boe_td4300 *ctx)
+ 					 0x8e, 0x19, 0x07, 0x02, 0xf8, 0x01,
+ 					 0x00, 0xf8, 0x01, 0x00, 0x40);
+ 
+-	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
+-	mipi_dsi_msleep(&dsi_ctx, 10);
+-
+ 	return dsi_ctx.accum_err;
+ }
+ 
+@@ -93,9 +91,6 @@ static int boe_td4300_off(struct boe_td4300 *ctx)
+ {
+ 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+ 
+-	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
+-	mipi_dsi_msleep(&dsi_ctx, 35);
+-
+ 	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xb0, 0x00);
+ 	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xc1,
+ 					 0x80, 0x08, 0x01, 0xff, 0x2b, 0xa5,
+@@ -190,8 +185,38 @@ static int boe_td4300_get_modes(struct drm_panel *panel,
+ 						    &boe_td4300_mode);
+ }
+ 
++static int boe_td4300_enable(struct drm_panel *panel)
++{
++	struct boe_td4300 *ctx = to_boe_td4300(panel);
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	/*
++	 * Wait one video frame after DPU starts streaming DSI video sync
++	 * before enabling panel scanout and backlight, preventing 1-2 frames
++	 * of unsynchronized DDIC static on boot and wake from sleep.
++	 */
++	msleep(20);
++	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 10);
++
++	return dsi_ctx.accum_err;
++}
++
++static int boe_td4300_disable(struct drm_panel *panel)
++{
++	struct boe_td4300 *ctx = to_boe_td4300(panel);
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 35);
++
++	return dsi_ctx.accum_err;
++}
++
+ static const struct drm_panel_funcs boe_td4300_panel_funcs = {
+ 	.prepare = boe_td4300_prepare,
++	.enable = boe_td4300_enable,
++	.disable = boe_td4300_disable,
+ 	.unprepare = boe_td4300_unprepare,
+ 	.get_modes = boe_td4300_get_modes,
+ };
+@@ -215,6 +240,13 @@ static int boe_td4300_probe(struct mipi_dsi_device *dsi)
+ 	if (ret < 0)
+ 		return ret;
+ 
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to get backlight\n");
++
++	/* Blank bootloader-lit WLED before asserting panel hardware reset */
++	backlight_disable(ctx->panel.backlight);
++
+ 	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
+ 	if (IS_ERR(ctx->reset_gpio))
+ 		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
+@@ -230,10 +262,6 @@ static int boe_td4300_probe(struct mipi_dsi_device *dsi)
+ 
+ 	ctx->panel.prepare_prev_first = true;
+ 
+-	ret = drm_panel_of_backlight(&ctx->panel);
+-	if (ret)
+-		return dev_err_probe(dev, ret, "Failed to get backlight\n");
+-
+ 	ret = devm_drm_panel_add(dev, &ctx->panel);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "Failed to add panel\n");

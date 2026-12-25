@@ -1,0 +1,44 @@
+From: Moto X4 Mainline Port <mainline@payton.local>
+Subject: [PATCH] iommu/arm-smmu-qcom: Fix A2NOC SMMU context bank count on SDM630
+
+On actual Qualcomm SDM630 silicon (tested on Motorola Moto X4 / payton),
+the A2NOC SMMU (16c0000.iommu, compatible "qcom,sdm630-smmu-v2") reports
+11 context banks in IDR1.NUMCB rather than the 21 context banks reported
+on SDM660 / SDM636.
+
+Inspection of the QHEE hypervisor (hyp.mbn) Stage-2 MMIO page tables on
+SDM630 confirms that, just like SDM660, only the first 7 context banks
+(CB 0..6, 0x016e0000..0x016e6fff) are mapped to HLOS, while CB 7..10
+(0x016e7000..0x016eafff) are unmapped/protected.
+
+Because qcom_smmu_cfg_probe() previously only checked for
+num_context_banks == 21, SDM630 fell through unclamped and selected
+bypass_cbndx = 10 (11 - 1) for the S2CR bypass quirk, causing an
+immediate CPU hard-lockup on the first write to CB 10's SCTLR register
+during arm_smmu_init.
+
+Clamp num_context_banks to 7 when num_context_banks == 11 as well,
+allowing all four SDM630 SMMUs (A2NOC, KGSL/Adreno 508, LPASS, and MMSS)
+to probe cleanly.
+
+Fixes: d54a1f47638e ("iommu/arm-smmu-qcom: Add sdm630-smmu-v2 compatible")
+---
+ drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 6582ef411..b3487227d 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -470,7 +470,8 @@ static int qcom_smmu_cfg_probe(struct arm_smmu_device *smmu)
+ 	    smmu->num_context_banks == 13) {
+ 		smmu->num_context_banks = 12;
+ 	} else if (of_device_is_compatible(smmu->dev->of_node, "qcom,sdm630-smmu-v2")) {
+-		if (smmu->num_context_banks == 21) /* SDM630 / SDM660 A2NOC SMMU */
++		if (smmu->num_context_banks == 21 ||
++		    smmu->num_context_banks == 11) /* SDM630 / SDM660 A2NOC SMMU */
+ 			smmu->num_context_banks = 7;
+ 		else if (smmu->num_context_banks == 14) /* SDM630 / SDM660 LPASS SMMU */
+ 			smmu->num_context_banks = 13;
+-- 
+2.47.1

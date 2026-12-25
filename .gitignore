@@ -1,0 +1,18 @@
+# Large / binary / device-specific artifacts & proprietary dumps
+build/*
+!build/motorola,payton-boe.ini
+device-dump/
+firmware/
+vendor-blobs/
+*.img
+*.cpio*
+*.tar*
+*.ko
+*.ko.zst
+*.mbn
+*.mdt
+*.b0*
+*.elf
+id_ed25519*
+__pycache__/
+*.pyc

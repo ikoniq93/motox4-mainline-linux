@@ -1,0 +1,39 @@
+From: Moto X4 Mainline Port <mainline@payton.local>
+Subject: [PATCH] drm/msm/a5xx: Program UCHE highest_bank_bit on Adreno 508
+
+On Qualcomm SDM630 (Adreno 508 / A508), ubwc_config reports
+highest_bank_bit = 14 (hbb = 1), which a5xx_hw_init() writes into
+REG_A5XX_TPL1_MODE_CNTL and REG_A5XX_RB_MODE_CNTL.
+
+However, Adreno 508 was omitted from the condition programming
+REG_A5XX_UCHE_DBG_ECO_CNTL_2 (which listed only A509, A512, and A540),
+leaving UCHE's bank-bit configuration mismatched against TPL1 and RB.
+With Mesa Freedreno's TILE5_3 hardware texture macrotiling enabled, this
+bank-swizzle mismatch corrupts 2D tiled textures (such as Wayland/Phosh
+launcher icons).
+
+Include adreno_is_a508() alongside A509, A512, and A540 when writing
+REG_A5XX_UCHE_DBG_ECO_CNTL_2 so hardware macrotiling renders cleanly on
+SDM630 / Adreno 508.
+
+---
+ drivers/gpu/drm/msm/adreno/a5xx_gpu.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/adreno/a5xx_gpu.c b/drivers/gpu/drm/msm/adreno/a5xx_gpu.c
+index 4f157e46a..820cdd1e6 100644
+--- a/drivers/gpu/drm/msm/adreno/a5xx_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/a5xx_gpu.c
+@@ -844,8 +844,8 @@ static int a5xx_hw_init(struct msm_gpu *gpu)
+ 	gpu_write(gpu, REG_A5XX_TPL1_MODE_CNTL, hbb << 7);
+ 	gpu_write(gpu, REG_A5XX_RB_MODE_CNTL, hbb << 1);
+ 
+-	if (adreno_is_a509(adreno_gpu) || adreno_is_a512(adreno_gpu) ||
+-	    adreno_is_a540(adreno_gpu))
++	if (adreno_is_a508(adreno_gpu) || adreno_is_a509(adreno_gpu) ||
++	    adreno_is_a512(adreno_gpu) || adreno_is_a540(adreno_gpu))
+ 		gpu_write(gpu, REG_A5XX_UCHE_DBG_ECO_CNTL_2, hbb);
+ 
+ 	/* Disable All flat shading optimization (ALLFLATOPTDIS) */
+-- 
+2.47.1

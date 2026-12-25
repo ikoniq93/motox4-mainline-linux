@@ -1,0 +1,13 @@
+diff --git a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c b/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
+index e06e45591..af332be89 100644
+--- a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
++++ b/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
+@@ -50,7 +50,7 @@ static const struct adreno_info a5xx_gpus[] = {
+ 			[ADRENO_FW_PFP] = "a530_pfp.fw",
+ 		},
+ 		.gmem = (SZ_128K + SZ_8K),
+-		.inactive_period = 80,
++		.inactive_period = 250,
+ 		.cpu_latency_us = 424,
+ 		.quirks = ADRENO_QUIRK_LMLOADKILL_DISABLE,
+ 		.funcs = &a5xx_gpu_funcs,

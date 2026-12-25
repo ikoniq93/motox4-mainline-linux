@@ -1,0 +1,130 @@
+From: Mainline Moto X4 Port <motox4@mainline.local>
+Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks/lanes, and CSID2/3
+
+Fix six bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
+1. Allocate camss->ispif in camss_probe() for CAMSS_660 so ISPIF is probed,
+   registered, and routes CSID0..3 to VFE0..1.
+2. Map csiphy->base_clk_mux for CAMSS_660 in msm_csiphy_subdev_init() so
+   csiphy0..2_clk_mux routes the D-PHY clock to the selected CSID.
+3. Populate csiphy_res_660[].clock_rate[4] (164.57..384 MHz) for csi0..2_phy
+   so csiphy_clk_src does not remain stuck at 19.2 MHz XO.
+4. Preserve csiphy->timer_clk_rate when setting non-timer CSIPHY clocks.
+5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put when camss->ispif is present,
+   fixing -EINVAL on CSID2 and CSID3 (4 CSIDs vs 2 VFEs), and guard NULL genpd.
+6. Normalize 1-based D-PHY data-lanes to 0-based 0..3 on Gen1 3PH CSIPHY.
+---
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
+index 539ac4888..e6059003e 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
+@@ -180,9 +180,10 @@ static int csiphy_set_clock_rates(struct csiphy_device *csiphy)
+ 				return -EINVAL;
+ 			}
+ 
+-			csiphy->timer_clk_rate = round_rate;
++			if (strstr(clock->name, "timer"))
++				csiphy->timer_clk_rate = round_rate;
+ 
+-			ret = clk_set_rate(clock->clk, csiphy->timer_clk_rate);
++			ret = clk_set_rate(clock->clk, round_rate);
+ 			if (ret < 0) {
+ 				dev_err(dev, "clk set rate failed: %d\n", ret);
+ 				return ret;
+@@ -606,7 +607,8 @@ int msm_csiphy_subdev_init(struct camss *camss,
+ 	if (camss->res->version == CAMSS_8x16 ||
+ 	    camss->res->version == CAMSS_8x39 ||
+ 	    camss->res->version == CAMSS_8x53 ||
+-	    camss->res->version == CAMSS_8x96) {
++	    camss->res->version == CAMSS_8x96 ||
++	    camss->res->version == CAMSS_660) {
+ 		csiphy->base_clk_mux =
+ 			devm_platform_ioremap_resource_byname(pdev, res->reg[1]);
+ 		if (IS_ERR(csiphy->base_clk_mux))
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 68491b16d..57d086283 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -830,6 +830,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
+ 				{ 0 } },
+ 		.reg = { "csiphy0", "csiphy0_clk_mux" },
+ 		.interrupt = { "csiphy0" },
+@@ -849,6 +851,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
+ 				{ 0 } },
+ 		.reg = { "csiphy1", "csiphy1_clk_mux" },
+ 		.interrupt = { "csiphy1" },
+@@ -868,6 +872,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
+ 				{ 0 } },
+ 		.reg = { "csiphy2", "csiphy2_clk_mux" },
+ 		.interrupt = { "csiphy2" },
+@@ -4699,6 +4705,10 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+ {
+ 	int ret = -EINVAL;
+ 
++	/* On pre-Titan SoCs with ISPIF (4 CSIDs, 2 VFEs), CSID is decoupled from VFE */
++	if (camss->ispif)
++		return 0;
++
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -4710,6 +4720,9 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+ 
+ static int vfe_parent_dev_ops_put(struct camss *camss, int id)
+ {
++	if (camss->ispif)
++		return 0;
++
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -4782,7 +4795,14 @@ static int camss_parse_endpoint_node(struct device *dev,
+ 		return -ENOMEM;
+ 
+ 	for (i = 0; i < lncfg->num_data; i++) {
+-		lncfg->data[i].pos = mipi_csi2->data_lanes[i];
++		u32 pos = mipi_csi2->data_lanes[i];
++
++		/* Gen1 3PH CSIPHY uses 0-based data lanes 0..3 (l = pos * 2, clk = 7) */
++		if (of_device_is_compatible(dev->of_node, "qcom,sdm660-camss") &&
++		    mipi_csi2->clock_lane == 0 && pos >= 1)
++			pos -= 1;
++
++		lncfg->data[i].pos = pos;
+ 		lncfg->data[i].pol = mipi_csi2->lane_polarities[i + 1];
+ 	}
+ 
+@@ -5348,7 +5368,8 @@ static void camss_genpd_cleanup(struct camss *camss)
+ 	if (camss->genpd_link)
+ 		device_link_del(camss->genpd_link);
+ 
+-	dev_pm_domain_detach(camss->genpd, true);
++	if (camss->genpd)
++		dev_pm_domain_detach(camss->genpd, true);
+ }
+ 
+ /*
+@@ -5393,7 +5414,8 @@ static int camss_probe(struct platform_device *pdev)
+ 	if (camss->res->version == CAMSS_8x16 ||
+ 	    camss->res->version == CAMSS_8x39 ||
+ 	    camss->res->version == CAMSS_8x53 ||
+-	    camss->res->version == CAMSS_8x96) {
++	    camss->res->version == CAMSS_8x96 ||
++	    camss->res->version == CAMSS_660) {
+ 		camss->ispif = devm_kcalloc(dev, 1, sizeof(*camss->ispif), GFP_KERNEL);
+ 		if (!camss->ispif)
+ 			return -ENOMEM;

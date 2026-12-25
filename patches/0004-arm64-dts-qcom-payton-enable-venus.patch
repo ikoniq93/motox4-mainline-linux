@@ -1,0 +1,13 @@
+diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+index 901c3f570..5c2df9a74 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+@@ -413,3 +413,8 @@ &wifi {
+ 
+ 	status = "okay";
+ };
++
++&venus {
++	firmware-name = "qcom/sdm630/motorola/payton/venus.mbn";
++	status = "okay";
++};

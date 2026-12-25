@@ -1,0 +1,79 @@
+From: Mainline Moto X4 Port <motox4@mainline.local>
+Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: Enable WCN3990 Bluetooth
+
+Enable the Qualcomm WCN3990 Bluetooth HCI UART node on blsp2_uart1
+(0x0c1af000) at 3.2 Mbps on the Motorola Moto X4 (payton).
+
+Wire vddio (pm660_l13, marked boot-on/always-on as it is shared with
+LPDDR4), vddxo (pm660_l9), vddrf (pm660_l6), and vddch0 (pm660_l19),
+and allow dynamic load requests on l6, l9, and l19 so hci_qca can
+request Normal Power Mode during RF operation.
+---
+diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+index 5c2df9a..703314e 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+@@ -21,6 +21,7 @@
+ 
+ 	aliases {
+ 		serial0 = &blsp1_uart2;
++		serial1 = &blsp2_uart1;
+ 	};
+ 
+ 	chosen {
+@@ -148,6 +149,20 @@
+ 	status = "okay";
+ };
+ 
++&blsp2_uart1 {
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,wcn3990-bt";
++
++		vddio-supply = <&vreg_l13a_1p8>;
++		vddxo-supply = <&vreg_l9a_1p8>;
++		vddrf-supply = <&vreg_l6a_1p3>;
++		vddch0-supply = <&vreg_l19a_3p3>;
++		max-speed = <3200000>;
++	};
++};
++
+ &mdss {
+ 	status = "okay";
+ };
+@@ -315,6 +330,7 @@
+ 		vreg_l6a_1p3: l6 {
+ 			regulator-min-microvolt = <1200000>;
+ 			regulator-max-microvolt = <1370000>;
++			regulator-allow-set-load;
+ 		};
+ 
+ 		vreg_l8a_1p8: l8 {
+@@ -326,6 +342,7 @@
+ 		vreg_l9a_1p8: l9 {
+ 			regulator-min-microvolt = <1750000>;
+ 			regulator-max-microvolt = <1900000>;
++			regulator-allow-set-load;
+ 		};
+ 
+ 		vreg_l10a_1p8: l10 {
+@@ -339,9 +356,18 @@
+ 			regulator-max-microvolt = <1950000>;
+ 		};
+ 
++		/* Shared with LPDDR4 memory: must never be disabled */
++		vreg_l13a_1p8: l13 {
++			regulator-min-microvolt = <1780000>;
++			regulator-max-microvolt = <1950000>;
++			regulator-boot-on;
++			regulator-always-on;
++		};
++
+ 		vreg_l19a_3p3: l19 {
+ 			regulator-min-microvolt = <3200000>;
+ 			regulator-max-microvolt = <3400000>;
++			regulator-allow-set-load;
+ 		};
+ 	};
+ };
