@@ -1,4 +1,4 @@
-From: Moto X4 Mainline Port <mainline@payton.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] iommu/arm-smmu-qcom: Fix A2NOC SMMU context bank count on SDM630
 
 On actual Qualcomm SDM630 silicon (tested on Motorola Moto X4 / payton),

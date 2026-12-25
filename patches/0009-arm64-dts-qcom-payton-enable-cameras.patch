@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: Enable CAMSS, CCI, and 3 cameras
 
 Enable Qualcomm CCI I2C buses, CAMSS CSI-2/VFE ISP pipeline, PM660/PM660L
@@ -7,6 +7,8 @@ Samsung ISOCELL camera sensors on Motorola Moto X4 (payton):
 - Rear Primary:   S5K2L7   (12 MP, cci_i2c0 @ 0x2d -> csiphy1)
 - Rear Ultrawide: S5K4H8   (8 MP,  cci_i2c1 @ 0x2d -> csiphy0)
 - Front Selfie:   S5K3P8SP (16 MP, cci_i2c1 @ 0x10 -> csiphy2)
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 index 703314e..dc9cd7b 100644

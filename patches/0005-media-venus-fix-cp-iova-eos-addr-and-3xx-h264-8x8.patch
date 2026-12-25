@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] media: venus: fix HFI 3xx static enc buffers, m2m double-submit, NULL EOS drain, CP IOVA, and H.264 8x8
 
 Fix upstream bugs in qcom-venus uncovered on SDM630 (Motorola Moto X4,
@@ -29,6 +29,8 @@ Venus 4.4 / VIDEO.VE.4.4-00060, HFI_VERSION_3XX):
      -ENOTSUPP on 1xx).
    - Default H.264 level to 4.2 and HEVC level to 4.1 instead of 1.0/1 so
      1080p60 encoding works when userspace does not explicitly set a level.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
 index 2a0ab553c..da1e8c8a2 100644

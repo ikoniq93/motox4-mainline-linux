@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] power: supply: qcom_smbx: clear USBIN_SUSPEND_BIT during hw init
 
 On Motorola SDM630 devices (Moto X4 / payton), the ABL bootloader leaves
@@ -10,6 +10,8 @@ while connected to USB power.
 
 Clear USBIN_SUSPEND_BIT in smb_init_seq[] so automatic USB charging works
 out of the box on boot.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
 index 98fba5737..943fa3537 100644

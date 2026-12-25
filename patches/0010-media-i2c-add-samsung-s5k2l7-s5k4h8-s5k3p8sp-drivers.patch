@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP CSI-2 sensor drivers
 
 Add V4L2 subdev drivers using V4L2_CCI_I2C for the three Samsung ISOCELL
@@ -6,6 +6,8 @@ MIPI CSI-2 RAW10 camera sensors used on the Motorola Moto X4 (payton):
 - S5K2L7 (12 MP Dual-Pixel rear main camera, chip ID 0x20c7)
 - S5K4H8 (8 MP rear ultrawide camera, chip ID 0x4088)
 - S5K3P8SP (16 MP front camera, chip ID 0x3108)
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
 index 5c52007f9..1a83e4c03 100644

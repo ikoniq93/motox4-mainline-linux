@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks, and CSID2/3
 
 Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
@@ -12,6 +12,8 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put on CAMSS_660 (where CSID0..3
    sit in CAMSS_TOP_GDSC ahead of ISPIF and route dynamically to VFE0..1 rather
    than 1:1 CSID[id]->VFE[id]), and guard NULL camss->genpd on detach.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
 index 539ac4888..e6059003e 100644

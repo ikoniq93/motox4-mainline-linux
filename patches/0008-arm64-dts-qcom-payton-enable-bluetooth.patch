@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: Enable WCN3990 Bluetooth
 
 Enable the Qualcomm WCN3990 Bluetooth HCI UART node on blsp2_uart1
@@ -8,6 +8,8 @@ Wire vddio (pm660_l13, marked boot-on/always-on as it is shared with
 LPDDR4), vddxo (pm660_l9), vddrf (pm660_l6), and vddch0 (pm660_l19),
 and allow dynamic load requests on l6, l9, and l19 so hci_qca can
 request Normal Power Mode during RF operation.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 index 5c2df9a..703314e 100644

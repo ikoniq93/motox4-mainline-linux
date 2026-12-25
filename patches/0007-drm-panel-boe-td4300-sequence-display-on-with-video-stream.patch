@@ -1,4 +1,4 @@
-From: Mainline Moto X4 Port <motox4@mainline.local>
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 Subject: [PATCH] drm/panel: boe-td4300: sequence DISPLAY_ON/OFF with DSI video stream and blank backlight before reset
 
 Fix two visual static glitches on the Motorola Moto X4 (BOE TD4300 1080p
@@ -14,6 +14,8 @@ MIPI DSI video-mode panel):
    scan out 1-2 frames of unsynchronized static on modeset and wake from
    sleep. Move DISPLAY_ON/OFF into .enable/.disable while the DSI video
    stream is active.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
 diff --git a/drivers/gpu/drm/panel/panel-boe-td4300.c b/drivers/gpu/drm/panel/panel-boe-td4300.c
 index a06d82a2c..62d982a99 100644

@@ -1,3 +1,12 @@
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Subject: [PATCH] drm/msm/a5xx: Raise Adreno 508 inactive_period to 250 ms
+
+Raise the Adreno 508 (A508) GPU idle suspend timeout from 80 ms to 250 ms
+to prevent premature GX/CP power-collapse transitions between interactive
+Wayland compositor frames on SDM630.
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+---
 diff --git a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c b/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
 index e06e45591..af332be89 100644
 --- a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
