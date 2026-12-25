@@ -22,6 +22,22 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **Rear Main Camera** | Samsung `S5K2L7SA` (12 MP f/2.0 `GRBG10P`) + `AK7371` VCM | `qcom-camss` (`0011`) + `s5k2l7` (`0009`, `0010`) + Megapixels CDAF (`43`) | Working (60 FPS preview, tap & continuous AF, 12 MP capture) |
 | **Rear Ultrawide** | Samsung `S5K4H8` (8 MP 120° f/2.2 `GRBG10P`, fixed-focus) | `qcom-camss` + `s5k4h8` (`0009`, `0010`) | Working (60 FPS preview, 8 MP capture) |
 | **Front Selfie Camera** | Samsung `S5K3P8SP` (16 MP f/2.0 `GRBG10P`, fixed-focus) | `qcom-camss` + `s5k3p8sp` (`0009`, `0010`) | Working (30 FPS preview + display flash, 16 MP capture) |
+| **4G LTE Baseband** | Qualcomm Hexagon MPSS + `SDR660` (`rfc_sdr660_payton_na_*`) | `qcom_q6v5_mss` + `mmi_unit_info` (`0012`) + patched `rmtfs` (`44`) & `tqftpserv` (`45`) | Working (`Mode: 'online'`, all 17 NA LTE bands, SIM-less 4G LTE cell camp & network scan; SDM630 IPA v2.6L packet data N/A in mainline) |
+| **GPS / GNSS** | Qualcomm `SDR660` Multi-Constellation GNSS (`GPS` + `GLONASS`) | `motox4-gnss` (`QMI LOC` v2 over `qrtr://0` -> `/var/run/gnss-share.sock`) | Working (`13+` tracked SVs, `3–4 m` 3D fix accuracy, on-demand GeoClue NMEA stream) |
+
+### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
+
+| Subsystem | Hardware on `motorola-payton` | Current Status & Blocker / Next Step |
+| :--- | :--- | :--- |
+| **4G LTE Mobile Data (`wwan0`)** | Qualcomm **`IPA v2.6L`** (`0x14780000` + BAM `@ 0x14784000`) | Not yet working — mainline `qcom_ipa` only supports GSI-based IPA v3.1+; needs BAM-DMA transport + IPA v2.6L offsets (also required for `ModemManager` net-port binding). |
+| **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires Audio bring-up below plus an open-source Qualcomm QMI VoLTE/IMS userspace stack. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
+| **Audio (Speakers / Mic / Jack)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` + `slim@15240000`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | Not yet enabled — mainline codec, amp, SLIMbus, and Q6AFE/ASM/ADM drivers exist; needs DT wiring, `sdm660-madera` ASoC card glue, and ALSA UCM2 profiles. |
+| **Haptics / Vibrator** | PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`) | Not yet enabled — quick DT enablement via mainline `qcom-spmi-haptics`. |
+| **Camera Flash / Torch & RGB LED** | PM660L Dual Flash (`leds@d300`) + PWM Charging LED (`leds@d000`) | Not yet enabled — quick DT enablement via mainline `leds-qcom-flash` & `leds-qcom-lpg` (+ V4L2 flash link to `s5k2l7`). |
+| **Sensors (IMU / ALS / Prox / SAR)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) + Semtech **`SX9310`** SAR (`i2c@c176000 @ 0x28`) | Not yet enabled — `SX9310` uses mainline `sx9310`; IMU/ALS/Proximity require DT `fastrpc` under `&adsp` + `libssc` / `iio-sensor-proxy`. |
+| **NFC** | NXP NCI (`nq@28` on `i2c@c1b6000 @ 0x28`, `BBCLK3`) | Not yet enabled — mainline `nxp-nci-i2c` driver exists; needs DT node on `blsp2_i2c2`. |
+| **Fingerprint Reader** | FPC **`FPC1020`** (`irq = tlmm 72`) | Blocked — SPI bus is XPU-locked to TrustZone (`fpctzappfingerprint.mbn` via QSEECOM). |
+| **USB-C OTG Host & Deep Suspend** | `dwc3@a800000` + PM660 Type-C / RPM sleep | Peripheral mode + fast charging work; OTG host VBUS/role-switch and deep screen-off RPM suspend tuning remain. |
 
 ---
 
@@ -40,6 +56,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `0009` — `arm64: dts: qcom: payton`: Enable CCI, CAMSS (`CAMSS_TOP_GDSC`), camera LDOs (`100 mA` HPM `vreg_l3b_2p8`), and all 3 cameras.
   * `0010` — `media: i2c`: Add V4L2 CCI subdev drivers for Samsung `S5K2L7` (+ `AK7371` VCM), `S5K4H8`, and `S5K3P8SP`.
   * `0011` — `media: qcom: camss`: Fix `CAMSS_660` ISPIF allocation, CSIPHY clock mux & rates, timer clock preservation, and CSID parent ops.
+  * `0012` — `soc: qcom: mmi_unit_info`: Populate Motorola `SMEM_ID_VENDOR0` (`134`) unit info (`struct mmi_unit_info` v3) from `/chosen` and `androidboot.*` so Hexagon MPSS unlocks `dhob.bin` RF calibration and selects the `payton` RF card.
 * **[`build/motorola,payton-boe.ini`](build/motorola,payton-boe.ini)** — Megapixels `1.8.2` camera pipeline configuration (`GRBG10P` across all three sensors).
 * **[`scripts/`](scripts/)** — Build, rootfs, userspace patch, and defensive flashing tools:
   * `20-build-persistent-rootfs.sh` — Builds the persistent Alpine `3.21` rootfs for microSD (`LABEL=motox4_root`).
@@ -48,5 +65,8 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `39-patch-mesa-fd5-a508.py` & `apply-gpu-perf.sh` — Freedreno `fd5` Adreno 508 register-clobber fix and GPU `devfreq` tuning.
   * `42-enable-payton-cameras.py` — Generates sensor drivers/patches from vendor tables (placed locally in gitignored `vendor-blobs/`) and builds the camera kernel image.
   * `43-patch-megapixels-payton.py` & `postprocess.sh` — Adds synchronous SW Auto-Exposure/Gain/`VBLANK`, Gray-World AWB, 60 FPS 2-stage + parabolic CDAF tap/continuous autofocus, OpenGL ES focus reticle, and LibRaw + NEON `cjpeg` DNG development to Megapixels `1.8.2`.
+  * `44-build-motorola-rmtfs.sh`, `45-fix-tqftpserv-rsize.sh`, `46-fix-diag-router.sh` — Fixes Motorola `/boot/modem_fsg_oem_1`/`_2` partition mappings and an inverted NULL pointer check in `linux-msm/rmtfs`, fixes an `rsize == 0` multi-block read truncation bug in `linux-msm/tqftpserv`, and fixes three mask/QRTR bugs in `linux-msm/diag`.
+  * `47-build-mmi-unit-info.sh` & `mmi-unit-info/` — Builds the `mmi_unit_info.ko` Motorola SMEM `SMEM_ID_VENDOR0` kernel module.
+  * `48-build-motox4-gnss.sh` & `motox4-gnss.c` — Builds `motox4-gnss`, a native `libqmi-glib` + `libqrtr-glib` QRTR `QMI LOC` client and on-demand GeoClue `/var/run/gnss-share.sock` NMEA-0183 server.
 
 > **Note:** No proprietary firmware binaries (`.mbn`, `.mdt`, `.so`), partition dumps, or SSH keys are stored in this repository. Extract firmware directly from your own device's stock/LineageOS partitions (`slot _b`).

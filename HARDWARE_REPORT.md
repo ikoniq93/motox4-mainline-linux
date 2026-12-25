@@ -51,15 +51,18 @@ Fixed downstream `reserved-memory` regions:
 
 *Note on `zap_shader_region` (`0xf7c00000`, size `0x2000` in `sdm630-motorola-payton.dtsi`):* Confirmed safe and inside Bank 0 System RAM (`0xaf0c0000` – `0xffffffff`) on the 4 GB variant. (The upstream `sdm630.dtsi` default failed because Bank 1 ends at `0x1_7e4c0000` rather than `0x1_80000000`.)
 
-## 5. Additional Peripherals Discovered on Hardware (Status Noted per Item)
-Discovered on the live I2C/UART/audio/multimedia buses:
-* **Bluetooth:** `WCN3990` (**Enabled & Verified** — `blsp2_uart1` at `3.2 Mbps`, `patches/0008-arm64-dts-qcom-payton-enable-bluetooth.patch`)
-* **Cameras (All 3 Physical Sensors):** Samsung `S5K2L7SA` (12 MP rear primary + `AK7371` VCM AF), `S5K4H8` (8 MP 120° rear ultrawide), and `S5K3P8SP` (16 MP front selfie) (**Enabled & Live-Capture Verified** — `i2c-qcom-cci` + `qcom-camss` + `s5k2l7` / `s5k4h8` / `s5k3p8sp`, `patches/0009`–`0011`)
-* **Video Hardware Decoder/Encoder:** Qualcomm Venus 4.4 (**Enabled & Verified** — `qcom/sdm630/motorola/payton/venus.mbn`, `patches/0004`–`0005`)
-* **SAR / Proximity Sensor:** Semtech `sx9310` on `i2c-2` at `0x28` (not yet enabled; mainline driver: `CONFIG_SX9310`)
-* **Speaker Amplifier:** Cirrus Logic `cs35l35` on `i2c-2` at `0x40` (not yet enabled; mainline driver: `CONFIG_SND_SOC_CS35L35`)
-* **Audio Hub Codec:** Cirrus Logic Madera (`sdm660-madera-snd-card`) + Qualcomm QDSP6 (`adsp.mbn`, not yet enabled)
-* **NFC Controller:** NXP NCI (`nq-nci`) on `i2c-6` at `0x28` (not yet enabled; mainline driver: `CONFIG_NFC_NXP_NCI_I2C`)
+## 5. Additional Peripherals Discovered on Hardware (Status Summary)
+Discovered on the live I2C/SPI/SLIMbus/SPMI/UART/multimedia buses and cross-checked against `downstream-payton.dts`:
+* **Bluetooth 5.0:** Qualcomm `WCN3990` (**Enabled & Verified** — `blsp2_uart1` at `3.2 Mbps`, `patches/0008-arm64-dts-qcom-payton-enable-bluetooth.patch`)
+* **Cameras (All 3 Physical Sensors):** Samsung `S5K2L7SA` (12 MP rear primary + `AK7371` VCM AF), `S5K4H8` (8 MP 120° rear ultrawide), and `S5K3P8SP` (16 MP front selfie) (**Enabled & Live-Capture Verified** — `i2c-qcom-cci` + `qcom-camss` + `s5k2l7` / `s5k4h8` / `s5k3p8sp` + Megapixels 60 FPS CDAF, `patches/0009`–`0011`)
+* **Video Hardware Decoder/Encoder:** Qualcomm Venus 4.4 (**Enabled & Verified** — `qcom/sdm630/motorola/payton/venus.mbn`, `1080p60` H.264/HEVC/VP9 decode & H.264/HEVC encode, `patches/0004`–`0005`)
+* **4G LTE Baseband & Multi-Constellation GNSS (`GPS` + `GLONASS`):** Qualcomm Hexagon MPSS (`4080000.remoteproc`) + `SDR660` RF transceiver (**Enabled & Verified** — `Mode: 'online'`, all 17 NA LTE bands, SIM-less 4G LTE cell camp & network scan, `3–4 m` 3D GPS+GLONASS fix & on-demand GeoClue NMEA socket; see Section 8; cellular packet data `IPA v2.6L` not yet in mainline; see Section 9)
+* **Audio Hub Codec & Smart Speaker Amp:** Cirrus Logic Madera `CS47L35` (`spi@c1b7000` + `slim@15240000`) + Cirrus Logic `CS35L35` (`i2c@c176000 @ 0x40`) + Qualcomm QDSP6 ADSP (`adsp.mbn`) (not yet enabled; see Section 9.2)
+* **Haptics / Vibrator:** Qualcomm PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`) (not yet enabled; see Section 9.3)
+* **Flash / Torch & Notification LEDs:** PM660L dual-channel camera flash (`qcom,leds@d300`) + PWM charging LED (`qcom,leds@d000`) (not yet enabled; see Section 9.4)
+* **ADSP SSC Sensors & SAR:** Hexagon ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) + Semtech `SX9310` SAR on `i2c@c176000 @ 0x28` (not yet enabled; see Section 9.5)
+* **NFC Controller:** NXP NCI (`nq@28`) on `i2c@c1b6000 @ 0x28` (not yet enabled; see Section 9.6)
+* **Fingerprint Sensor:** FPC `FPC1020` (`irq = tlmm 72`, TrustZone SPI ownership via `fpctzappfingerprint.mbn`; see Section 9.7)
 
 ## 6. Local Device Dump Inventory (`device-dump/`)
 * `downstream-payton.dtb` & `downstream-payton.dts` — Live flattened Device Tree from `/sys/firmware/fdt` and its decompiled DTS source.
@@ -151,3 +154,130 @@ Discovered on the live I2C/UART/audio/multimedia buses:
     * Built `/usr/local/bin/megapixels-payton` (`scripts/43-patch-megapixels-payton.py`) wrapped by `/usr/local/bin/megapixels` (`GSK_RENDERER=gl FD_MESA_DEBUG=gmem` for hardware OpenGL ES 3.1 viewfinder rendering on Adreno 508), adding clean `/dev/media0` mutable link reset/switching, synchronous zero-`fork()` software auto-exposure / auto-gain / dynamic `VBLANK` low-light shutter + gray-world auto-white-balance (`AsShotNeutral`), 60 FPS 2-stage coarse+fine + parabolic-interpolated Contrast-Detection Autofocus (**Tap-to-Focus** + **Continuous Auto-Focus** + **OpenGL ES amber/green square focus reticle**) driving `V4L2_CID_FOCUS_ABSOLUTE` on `s5k2l7`'s `AK7371` VCM, thread-safe pipeline shutdown, Adreno-safe GLSL blacklevel clamping, and `/etc/megapixels/postprocess.sh` (`scripts/postprocess.sh`: `dcraw_emu -w +M` + ARMv8 NEON `cjpeg`) paired with GNOME Image Viewer (`loupe`).
 * **GUI Package Manager (`GNOME Software` + `apk-polkit-rs`):**
   * Installed `gnome-software`, `gnome-software-plugin-apk`, `apk-polkit-rs` (`apk-polkit-server` OpenRC service), and `alpine-appstream-downloader` so `wheel` user `moto` can browse, install, and remove Alpine APK packages directly from Phosh.
+
+---
+
+## 8. Deep Dive: Hexagon MPSS Baseband, 4G LTE & Multi-Constellation GNSS (`GPS` + `GLONASS`)
+
+### 8.1 Architecture & Zero-Write eMMC Isolation
+Motorola's Snapdragon 630/660 baseband (`4080000.remoteproc`, firmware `MPSS.AT.2.3.c8.6-00065-SDM660_GEN_PACK-1` / `M660_7048.65.01.101R`) drives both the cellular **SDR660** transceiver (`GSM`, `CDMA`, `WCDMA`, `4G LTE`) and the **multi-constellation GNSS engine** (`GPS`, `GLONASS`, `Galileo`, `BeiDou`, `SBAS`) over Qualcomm `AF_QIPCRTR` (`qrtr://0`, Node `0`). Because both subsystems share the SDR660 RF front-end, **QMI `LOC` (`service 16` v2) rejects satellite tracking with `QMI_LOC_SESSION_STATUS_PHONE_OFFLINE (6)` whenever QMI `DMS` is in `Mode: 'offline'`**. Bringing MPSS online unlocks both 4G LTE and GNSS simultaneously.
+
+To guarantee zero risk of corrupting factory RF calibration or the Android fallback (`Slot _b`), all modem storage is 100% RAM-shadowed in `tmpfs` (`/run`) during boot (`scripts/10-motox4-hardware.start`):
+
+```mermaid
+flowchart LR
+    subgraph eMMC["eMMC (/dev/mmcblk1 - Strictly Read-Only)"]
+        ST["modemst1 / modemst2 / fsc"]
+        FSG["fsg_b (ext4: payton_na.img.gz, 0.img.gz)"]
+        PER["persist (/rfs/msm/mpss: shob.bin, dhob.bin, id_00)"]
+    end
+    subgraph Boot["Linux Boot & SMEM (/chosen + androidboot.*)"]
+        MMI["mmi_unit_info.ko -> SMEM_ID_VENDOR0 (134)"]
+        RAM_EFS["/run/rmtfs-ram -> rmtfs -r -s (2 MiB @ 0x85e00000)"]
+        RAM_TFTP["/run/tqftp-rw -> tqftpserv (QRTR TFTP)"]
+    end
+    subgraph MPSS["Hexagon MPSS (4080000.remoteproc / Node 0)"]
+        HOB["mot_model.c + mot_d_hob_crypto.c"]
+        RFC["rfc_sdr660_payton_na_* (17 NA LTE Bands)"]
+        LOC["QMI DMS (2) / NAS (3) / LOC (16)"]
+    end
+    subgraph Userspace["Alpine Linux / Phosh Userspace"]
+        QMICLI["qmicli (4G LTE Cell & Network Scan)"]
+        GNSS["motox4-gnss --serve /run/gnss-share.sock"]
+        GEO["GeoClue -> GNOME Maps / Phosh Location"]
+    end
+    ST --> RAM_EFS
+    FSG --> RAM_EFS
+    PER --> RAM_TFTP
+    MMI --> HOB
+    RAM_EFS --> HOB
+    RAM_TFTP --> HOB
+    HOB --> RFC --> LOC
+    LOC --> QMICLI
+    LOC --> GNSS --> GEO
+```
+
+### 8.2 Four Root Causes Uncovered & Fixed
+1. **Motorola `GZFSG` (`ext4` `fsg_b`) & `linux-msm/rmtfs` Fixes (`scripts/44-build-motorola-rmtfs.sh`):**
+   * Disassembling Motorola's `/vendor/bin/rmt_storage` showed that `fsg_a`/`fsg_b` on `payton` are **`ext4` filesystems** storing signed gzipped EFS golden images (`payton_na.img.gz` -> `100,136` B for `/boot/modem_fsg`; `0.img.gz` -> `9,000` B empty signed golden stub for `/boot/modem_fsg_oem_1` & `/boot/modem_fsg_oem_2`), not raw EFS partitions. Feeding raw `ext4` block bytes as `modem_fsg` or rejecting `/boot/modem_fsg_oem_1`/`_2` caused EFS validation errors.
+   * Patched `rmtfs/storage.c` to add `/boot/modem_fsg_oem_1` and `/boot/modem_fsg_oem_2`, and **fixed an upstream `linux-msm/rmtfs` inverted pointer check in `rmtfs_get_dev_error()`** (`rmtfs.c:319`: `if (rmtfd)` returned `QMI_RMTFS_ERR_INTERNAL` on valid handles and dereferenced `NULL` on invalid handles; fixed to `if (!rmtfd)`).
+   * Updated `scripts/10-motox4-hardware.start` to mount `fsg_b` with `-o ro,noload`, decompress `payton_${radio}.img.gz` and `0.img.gz` into `/run/rmtfs-ram/`, copy `modemst1`/`modemst2`/`fsc` into `/run/rmtfs-ram/`, and run `rmtfs -r -o /run/rmtfs-ram -s` (also skipping `4080000.remoteproc` in the manual `remoteproc` start loop so `rproc->power` refcount stays `1`).
+2. **Motorola Factory `shob.bin` / `dhob.bin` Calibration & `linux-msm/tqftpserv` Truncation Bug (`scripts/45-fix-tqftpserv-rsize.sh`):**
+   * On boot, MPSS fetches `/readwrite/shob.bin` (`60,983` B XML Static Handset-Oriented Block calibration), `/readwrite/dhob.bin` (`16,384` B encrypted Dynamic HOB), `/readwrite/datablock/id_00` (`2,600` B), and `/readwrite/mot_rfs/imei_sv` over QRTR TFTP (`tqftpserv`). Without them, MPSS wrote `hob_report.txt` (`ERR: Can't access HOB file`).
+   * Updated `scripts/10-motox4-hardware.start` to mount `persist` with `-o ro,noload`, copy `rfs/msm/mpss/*` into tmpfs `/run/tqftp-rw`, and symlink `/var/lib/tqftpserv -> /run/tqftp-rw`.
+   * Discovered and fixed a critical upstream bug in `linux-msm/tqftpserv` (`handle_reader()`, `tqftpserv.c:789`): `if (last * client->blksize > client->rsize) return 0;` lacked a `client->rsize != 0` guard, causing **every multi-block TFTP read without a Qualcomm `rsize` option (`client->rsize == 0`) to terminate immediately after Block 1**, truncating `shob.bin` and `dhob.bin`! Patched `tqftpserv.c` to guard `client->rsize != 0` and track actual EOF blocks in `client->block`.
+3. **Live QShrink 4.0 MPSS Diag F3 Decoding & `linux-msm/diag` Fixes (`scripts/46-fix-diag-router.sh`):**
+   * Even after clean EFS and HOB TFTP transfers, MPSS booted into `Mode: 'offline'` (`Bands: 'none'`). Live `\0diag` NV/EFS2 inspection showed `NV 453` (`NV_FTM_MODE_I`) = `0`, but **`NV 1877` (`NV_RF_BC_CONFIG_I`), `NV 1878` (`NV_RF_HW_CONFIG_I`), and `NV 6828` (`NV_LTE_BC_CONFIG_I`) returned `NV_NOTACTIVE_S (5)`** alongside a `48`-byte `/mot_key_error` file (`0x00000005` × 4) in EFS root.
+   * Fixed three upstream bugs in `linux-msm/diag` (`diag-router`) blocking early-boot F3 capture:
+     1. `router/peripheral.c`: `peripheral_broadcast_msg_mask(NULL)` passed `range = NULL` into `diag_cntl_send_msg_mask()`, dereferencing `NULL` (`SIGSEGV`) on `DIAG_CMD_OP_SET_ALL_MSG_MASK` (`0x7d 0x05`).
+     2. `router/masks.c`: `memset(msg_item->ptr, mask, ...)` smeared the low byte of `uint32_t mask` across all 4 bytes (`0x1c1c1c1c`).
+     3. `router/peripheral-qrtr.c`: `err(1, "failed to connect...")` killed `diag-router` on transient QRTR `NEW_SERVER` races across `remoteproc` restarts.
+   * Decompressed Motorola's `qdsp6m.qdb` (`zlib.decompress(raw[0x40:])` -> `23.4 MB` QShrink 4.0 database with `279,336` message hashes) and decoded live MPSS boot F3 packets (`0x99` QSR4 + `0x98` multi-packet + `0x79` extended), revealing the exact smoking guns:
+     * `cmph.c:9196`: `=CM= RFM RF init status recvd new RF = 2 [FAIL], GPS = 1 [OK]`
+     * `rfcommon_core.c:951`: `mot_sar_update ... deviceInfo-Product:Radio=0x0`
+     * `mot_model.c:282/450`: `mmi_unit_info not found` / `Going online is not allowed, state = 0x%02x`
+     * `mot_d_hob_crypto.c:342`: `failed to get serial number` (blocking PBKDF2 decryption of `dhob.bin`, where `NV 1877`, `NV 1878`, and `NV 6828` live!).
+4. **Motorola SMEM `SMEM_ID_VENDOR0` (`134`) Unit Info Driver (`patches/0012-soc-qcom-add-motorola-smem-mmi-unit-info-driver.patch`, `scripts/mmi-unit-info/`, `scripts/47-build-mmi-unit-info.sh`):**
+   * Motorola ships a single unified SDM630/SDM660 `modem.mbn` covering `payton` (Moto X4), `evert` (Moto G6 Plus), and `beckham` (Moto Z3 Play) across 19 regional RF cards (`rfc_sdr660_payton_na_*`, `payton_emea_*`, `payton_latam_*`, `payton_apac_*`, etc.). On Android, Motorola's downstream kernel writes `struct mmi_unit_info` (`version = 3`, `1,024` bytes) into Qualcomm SMEM item `SMEM_ID_VENDOR0` (`134`).
+   * Implemented a clean GPL-2.0 mainline driver (`drivers/soc/qcom/mmi_unit_info.c` / `/lib/modules/7.3.6-sdm660+/extra/mmi_unit_info.ko`) that reads `/chosen` (`linux,hwrev`, `linux,seriallow`, `linux,serialhigh`, `mmi,powerup_reason`) and `/chosen/bootargs` (`androidboot.device=payton`, `androidboot.radio=NA`, `androidboot.serialno=...`, `androidboot.baseband=sdm`, `androidboot.carrier=...`) and populates `SMEM_ID_VENDOR0` via `qcom_smem_alloc()` + `qcom_smem_get()` before `rmtfs` starts `4080000.remoteproc`.
+   * On the very next MPSS boot, `rfcommon_core.c:951` transitioned to `deviceInfo-Product:Radio=0x11` (`payton` + `NA`), `dhob.bin` decrypted cleanly, `rfcommon_nv_manager.c` reported `NV loading done (status = 1)`, and QMI `DMS` transitioned cleanly to **`Mode: 'online'`** (`HW restricted: 'no'`).
+
+### 8.3 Hardware Verification Summary (4G LTE & Multi-Constellation GNSS)
+* **Unlocked Band Capabilities (`qmicli -d qrtr://0 --dms-get-band-capabilities`):**
+  * **4G LTE (17 Bands):** `1, 2, 3, 4, 5, 7, 8, 12, 13, 17, 20, 25, 26, 28, 38, 41, 66`
+  * **3G WCDMA:** `850 (V), 900 (VIII), 1700 AWS (IV), 1900 PCS (II), 2100 (I)`
+  * **2G GSM & CDMA:** `GSM 850/900/1800/1900`, `CDMA BC0/BC1/BC10`
+* **Live SIM-less 4G LTE Cell Acquisition & Over-the-Air Carrier Scan:**
+  * Both MIMO receive chains active (`RX Chain 0` & `RX Chain 1`, `Radio tuned: 'yes'`, `-74 dBm` RSSI), automatically camping in 3GPP Limited Service mode (`E-UTRA Band 12` serving cell with `Band 2` and `Band 66` inter-frequency neighbors monitored).
+  * `qmicli -d qrtr://0 --nas-network-scan=network-type=lte` detected **7 live over-the-air 4G LTE networks**: **T-Mobile** (`310-260`), **Verizon** (`311-480`), **AT&T** (`310-410`), **US Cellular** (`311-580`), **FirstNet** (`313-100`), `311-588`, and `311-589`.
+* **Native Multi-Constellation GNSS Client & GeoClue Server (`scripts/motox4-gnss.c`, `scripts/48-build-motox4-gnss.sh`):**
+  * Because `qmicli` opens a transient `AF_QIPCRTR` socket per invocation (invalidating QMI `LOC` client state across calls) and `gnss-share` lacks a native QRTR `QMI LOC` driver, we built `/usr/local/bin/motox4-gnss` using `libqmi-glib` + `libqrtr-glib`.
+  * **Cold-Start Indoor Benchmark:** Tracked **13 satellites with active SNR (`9 GPS` + `4 GLONASS`, `19–22` in view, SNR up to `37.7 dB-Hz`)** and achieved a **3D position lock (`3.0–4.0 m` horizontal accuracy)** in ~28 seconds.
+  * **Phosh / GeoClue Integration:** Runs at boot as `motox4-gnss --serve /var/run/gnss-share.sock` (`root:geoclue`, `0660`), matching `/etc/geoclue/conf.d/` (`[network-nmea] nmea-socket=/run/gnss-share.sock`). The daemon keeps the GNSS engine idle (`0 mW` RF draw) until GeoClue or a client (`gnome-maps`, `nc -U /run/gnss-share.sock`) connects, streams `$GPGGA`, `$GNGNS`, `$GPRMC`, `$GPGSV`, `$GPGSA`, and `$GPVTG` at 1 Hz, and stops the QMI `LOC` session automatically when the last client disconnects.
+
+---
+
+## 9. Known Gaps, Hardware Limitations & Future Bring-Up Roadmap
+
+The table and deep-dive subsections below document **every remaining hardware peripheral and software gap** on `motorola-payton`, with exact register/bus addresses verified from `device-dump/downstream-payton.dts` so future contributors can pick up any item directly.
+
+| Priority / Area | Hardware Block & Exact Bus / Address | Mainline Driver / Stack | Current Gap & Effort Estimate |
+| :--- | :--- | :--- | :--- |
+| **9.1 Cellular Packet Data (`4G LTE` Internet)** | Qualcomm **`IPA v2.6L`** (`qcom,ipa@14780000`, BAM `@ 0x14784000`, `ipa-hw-ver = 6`, SMMU AP CB `0x19c0` / uC CB `0x19c2`) | `drivers/net/ipa/` (`CONFIG_QCOM_IPA`) + `ModemManager` | **High (Kernel Driver Port):** Mainline `qcom_ipa` starts at GSI-based IPA v3.1 (`MSM8998`/`SDM845`). Needs BAM-DMA transport + IPA v2.6L register table in `drivers/net/ipa/` to expose `wwan0`. |
+| **9.1b SIM Carrier MCFG & VoLTE / Voice** | Hexagon MPSS `PDC` (`service 36`), `UIM` (`11`), `WMS` (`5`), `VOICE` (`9`) + `modem_pr/mcfg/configs/` | `libqmi` / `ModemManager` / `q6voice` / IMS | **Medium–High:** Staging `/lib/firmware/image/modem_pr/` enables carrier MCFG (`PDC`) + QMI SMS (`WMS`). Voice calls require Audio (9.2) + an open-source Qualcomm QMI VoLTE/IMS stack (not yet available in mainline Linux). |
+| **9.2 Audio (Speakers, Earpiece, Mics, Headset)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` CS `0` @ `26 MHz`, IRQ `tlmm 21`, reset `tlmm 55` + **SLIMbus** `slim@15240000` `[00 00 60 63 fa 01]`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`, reset `tlmm 63`, IRQ `tlmm 76`) + QDSP6 ADSP (`15700000.remoteproc`) | `mfd-madera-spi`, `snd-soc-cs47l35`, `snd-soc-cs35l35`, `slim-qcom-ngd-ctrl`, `q6afe`/`q6asm`/`q6adm` | **Medium–High (DT + ASoC Card + UCM2):** Individual codec/amp/SLIMbus/QDSP6 drivers exist in mainline, but `sdm660-madera-snd-card` ASoC machine glue, DT audio graph routing, and ALSA UCM2 profiles need to be wired and tested. |
+| **9.3 Haptics / Vibrator** | PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`, direct mode, square wave, `vmax = 2750 mV`, `ilim = 240 mA`) | `CONFIG_INPUT_QCOM_SPMI_HAPTICS` (`qcom-spmi-haptics.c`) | **Low (DT Enablement):** Mainline driver exists; add `&pm660_haptics` node in `sdm630-motorola-payton.dtsi` and verify with `fftest` / Phosh haptic feedback. |
+| **9.4 Rear Camera Flash / Torch & Charging LED** | PM660L (`USID 3`) Dual Flash LED (`qcom,leds@d300`, `flash_0` + `flash_1`, `1.5 A` max) + PWM Charging LED (`qcom,leds@d000`, LPG ch `3`, `12 mA`) | `CONFIG_LEDS_QCOM_FLASH` (`leds-qcom-flash.c`) & `CONFIG_LEDS_QCOM_LPG` | **Low (DT + V4L2 Link):** Mainline drivers exist; enable in DT to unlock Phosh Quick Settings Torch, `flash-leds` phandle on `s5k2l7` for Megapixels flash, and front status LED. |
+| **9.5 Sensors (IMU, ALS, Proximity, Mag, Baro, SAR)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` on `15700000.remoteproc` via FastRPC) + Semtech **`SX9310`** SAR (`i2c@c176000 @ 0x28`, IRQ `tlmm 75`) | `CONFIG_QCOM_FASTRPC` + `sscd` / `libssc` + `iio-sensor-proxy`; `CONFIG_SX9310` | **Medium:** `SX9310` on AP `i2c2` is simple DT enablement; IMU/ALS/Proximity/Magnetometer sit behind the Hexagon ADSP SSC island and require `fastrpc` + userspace `sscd` -> `iio-sensor-proxy` for Phosh auto-rotation & auto-brightness. |
+| **9.6 NFC** | NXP NCI (`nq@28` on `i2c@c1b6000 @ 0x28`, IRQ `tlmm 28`, VEN `tlmm 29`, FIRM `tlmm 30`, CLKREQ `pm660_gpio 4`, `BBCLK3`) | `CONFIG_NFC_NXP_NCI_I2C` (`nxp-nci`) + `neard` / `nfcd` | **Low–Medium (DT Enablement):** Mainline I2C NCI driver exists; requires DT node in `sdm630-motorola-payton.dtsi` (`blsp2_i2c2`) + `BBCLK3` clock wiring. |
+| **9.7 Fingerprint Reader** | FPC **`FPC1020`** (`fpc,fpc1020`, IRQ `tlmm 72`, `txout_boost_enable`) | TrustZone TA (`fpctzappfingerprint.mbn` via QSEECOM) | **Blocked / Hard:** Like most Qualcomm Android devices, the SPI controller connected to `FPC1020` is XPU-locked to TrustZone (`fpctzappfingerprint` TA), preventing direct HLOS Linux SPI / `libfprint` access without a TZ QSEECOM wrapper. |
+| **9.8 USB-C OTG Host Mode & Role Switch** | `dwc3@a800000` + PM660 Type-C / SMBx OTG VBUS boost (`qcom_smbx`) | `dwc3-qcom` + PMIC Type-C `extcon` / `usb-role-switch` | **Low–Medium:** USB-C peripheral (`CDC-NCM`) + `+1.9 A` fast charging work today, but `dr_mode` / Type-C role-switch + OTG 5V VBUS boost regulator wiring is needed for automatic USB host mode (flash drives, keyboards, hubs). |
+| **9.9 Deep System Suspend & Standby Power** | PSCI CPU idle / `s2idle` / RPM master stats / wake IRQs (`dsi`, `rmi4`, `qrtr`, `pm660`) | Kernel PM + Phosh suspend policy | **Medium:** Active CPU/GPU `devfreq`/`cpufreq` scaling works (`300 MHz` idle); validating deep RPM XO-shutdown during screen-off suspend (`mem` / `s2idle`) with clean Wi-Fi/modem/button wakeups is needed for multi-day battery standby. |
+| **9.10 Upstream Submission & Userspace Polish** | Kernel patches `0001`–`0012` + `linux-msm` (`rmtfs`, `tqftpserv`, `diag`) + Mesa `fd5` A508 patch | `sdm660-mainline/linux` (PR `#292`), `torvalds/linux`, `linux-msm`, `Mesa` | **Ongoing:** Land PR `#292` (`0001`–`0011`), submit `0012` (`mmi_unit_info`), upstream the `rmtfs` / `tqftpserv` / `diag-router` bugfixes to `linux-msm`, and upstream the Freedreno `fd5` Adreno 508 `PKT4` register-preservation fix (`scripts/39-patch-mesa-fd5-a508.py`) to Mesa `src/freedreno/fdl` & `gallium/freedreno/a5xx` so binary patching `libgallium` is no longer needed on `apk upgrade`. |
+
+### Detailed Notes on the Top Technical Gaps
+
+#### 9.1 Cellular Packet Data (`IPA v2.6L`) & `ModemManager` Integration
+* **Why `ModemManager` Currently Logs `Failed to find a net port in the QMI modem`:**
+  * `ModemManager 1.22`'s `qcom-soc` plugin discovers all 36 QRTR QMI services on `qrtr://0`, then scans `sysfs` for a platform network interface (`wwan0` / `ipa`) bound to the SoC modem subsystem. It deliberately ignores virtual dummy interfaces (`/sys/devices/virtual/net/*`).
+  * In `downstream-payton.dts`, SDM630's IP Accelerator is **`qcom,ipa@14780000` with `qcom,ipa-hw-ver = <0x06>` (`IPA v2.6L`)** paired with a **BAM DMA** controller at `0x14784000` (`bam-irq = 432`, `ipa-irq = 333`) and two `anoc2_smmu` context banks (`ipa_smmu_ap` SID `0x19c0`, `ipa_smmu_uc` SID `0x19c2`).
+  * Mainline Linux's `drivers/net/ipa/` (`CONFIG_QCOM_IPA`) currently implements `IPA v3.1`+ using **GSI** (Generic Software Interface) DMA rings rather than **BAM** (Bus Access Manager) DMA pipes. Adding `IPA_VERSION_2_6L` support requires implementing a `dmaengine` (`qcom_bam_dma`) transport backend in `drivers/net/ipa/ipa_trans.c` alongside `IPA v2.6L` register offsets (similar to the WIP `ipa-v2` efforts on `msm8996` / `msm8953`).
+* **SIM Card MCFG & SMS Readiness:**
+  * If a physical SIM is inserted even before `IPA v2.6L` exists, circuit/control-plane QMI services (`UIM`, `DMS`, `NAS`, `WMS` for SMS, `PDC`) already work over `qrtr://0`. To enable automatic carrier MCFG selection (`mbn_hw.dig` / `mbn_sw.dig` requested in `tqftpserv.log`), expose `modem_b`'s `image/modem_pr/` tree under `/lib/firmware/image/modem_pr/` (read-only) so `tqftpserv` serves `/readonly/firmware/image/modem_pr/*` to MPSS.
+
+#### 9.2 Audio Subsystem (`CS47L35` + `CS35L35` + `SLIMbus` + `QDSP6` ADSP)
+* **Hardware Topology on `motorola-payton`:**
+  1. **Control Plane:** Cirrus Logic **Madera `CS47L35`** sits on **BLSP2 SPI7** (`spi@c1b7000`, `reg = <0>`, `26 MHz`, `reset-gpios = <&tlmm 55 0>`, `interrupts = <&tlmm 21 0>`). Mainline already has `drivers/mfd/madera-spi.c`, `drivers/pinctrl/cirrus/pinctrl-cs47l35.c`, and `sound/soc/codecs/cs47l35.c`.
+  2. **Digital Audio Data Plane:** `CS47L35` streams multi-channel PCM over **Qualcomm SLIMbus NGD** (`slim@15240000`, BAM `@ 0x15204000`, elemental address `[00 00 60 63 fa 01]`) into LPASS / QDSP6 ADSP (`15700000.remoteproc`, `adsp.mbn` — which already boots cleanly!).
+  3. **Loudspeaker Boost Amplifier:** Cirrus Logic **`CS35L35`** sits on **BLSP1 I2C2** (`i2c@c176000`, `reg = <0x40>`, `reset-gpios = <&tlmm 63 0>`, `irq-gpios = <&tlmm 76 0>`), receiving I2S/ASP audio + speaker protection feedback (`sound/soc/codecs/cs35l35.c` in mainline).
+  4. **What Needs to Be Built:** Enable `blsp2_spi3` (`c1b7000`), `blsp1_i2c2` (`c176000`), `slim_msm` (`15240000`), and QDSP6 APR services (`q6afe`, `q6asm`, `q6adm`, `q6routing`) in `sdm630.dtsi` / `sdm630-motorola-payton.dtsi`, add an `sdm660-madera` ASoC machine driver binding the SLIMbus & I2S DAIs, and author PipeWire/PulseAudio ALSA UCM2 profiles (`HiFi.conf`) for loudspeaker, earpiece, 3.5mm headset jack (`CS47L35` `HPOUT` + mic detect), and dual/triple microphones.
+
+#### 9.3–9.6 Quick-Win Mainline DT Enablements (Haptics, Torch/Flash LEDs, SAR, NFC)
+These four subsystems already have mature mainline Linux kernel drivers and require **only Device Tree nodes in `sdm630-motorola-payton.dtsi` + Kconfig `=m`/`=y`**:
+1. **PM660 ERM Vibrator (`qcom-spmi-haptics`):** Enable `haptics@c000` on `pm660_1` (`actuator-type = ERM`, `vmax = 2750 mV`, `ilim = 240 mA`) -> immediate tactile feedback in Phosh (`feedbackd`).
+2. **PM660L Dual Rear Camera Flash / Torch (`leds-qcom-flash`) & Notification LED (`leds-qcom-lpg`):** Enable `flash-led@d300` (`led-0`, `led-1`) and `lpg` / `rgb@d000` on `pm660l` -> immediate Flashlight toggle in Phosh Quick Settings, hardware flash support for `s5k2l7`, and charging status LED.
+3. **ADSP FastRPC Sensors (`qcom_fastrpc` + `sscd`) & `SX9310` SAR:** Enable `fastrpc` child nodes under `&adsp` (`15700000.remoteproc`) and install Alpine's `libssc` / `iio-sensor-proxy` -> automatic screen rotation and ambient-light brightness in Phosh; enable `sx9310@28` on `i2c@c176000`.
+4. **NXP NCI NFC (`nxp-nci-i2c`):** Enable `blsp2_i2c2` (`i2c@c1b6000`) with `nfc@28` (`interrupts = <&tlmm 28>`, `enable-gpios = <&tlmm 29>`, `firmware-gpios = <&tlmm 30>`, `BBCLK3`).
+
+#### 9.10 Userspace Maintenance Note: Mesa `libgallium` Binary Patch Persistence
+* Currently, `/usr/lib/libgallium-24.2.8.so` on the persistent Alpine `3.21` rootfs carries the binary patch from `scripts/39-patch-mesa-fd5-a508.py` (preventing Freedreno `fd5` from overwriting Adreno 508's `hbb = 1` and `DBG_ECO_CNTL` bits). Running `apk upgrade` when a new `mesa` package revision is published will overwrite `/usr/lib/libgallium-*.so` until the fix is upstreamed into Mesa source (or `scripts/39-patch-mesa-fd5-a508.py` is re-run against the upgraded `.so`).
