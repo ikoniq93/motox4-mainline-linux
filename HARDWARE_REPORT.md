@@ -140,7 +140,7 @@ Discovered on the live I2C/UART/audio/multimedia buses:
     2. Mapped `csiphy->base_clk_mux` (`0x0ca00120..0x0ca00128`) for `CAMSS_660` in `msm_csiphy_subdev_init()`.
     3. Populated `csiphy_res_660[].clock_rate[4]` (`164.57..384 MHz`) so `csiphy_clk_src` scales out of its `19.2 MHz` XO reset state.
     4. Guarded `csiphy->timer_clk_rate` in `csiphy_set_clock_rates()` so non-timer clocks (`csi0..2_phy`) do not overwrite the D-PHY `t_hs_settle` timer reference frequency.
-    5. Bypassed 1:1 `vfe_parent_dev_ops_get/put` when `camss->ispif` is present and `id >= vfe_num` (`4 CSIDs` vs `2 VFEs`), fixing `-EINVAL` on `CSID2` (`s5k3p8sp`) and `CSID3` while preserving `CSID0..1` VFE power ordering, and guarded NULL `camss->genpd` on module unload.
+    5. Bypassed 1:1 `vfe_parent_dev_ops_get/put` on `CAMSS_660` (where `CSID0..3` sit in `CAMSS_TOP_GDSC` ahead of `ISPIF` and route dynamically to `VFE0..1` rather than `1:1` `CSID[id] -> VFE[id]`, leaving all other SoCs untouched), and guarded NULL `camss->genpd` on module unload.
   * Updated the generated sensor drivers in `patches/0010-media-i2c-add-samsung-s5k2l7-s5k4h8-s5k3p8sp-drivers.patch` (`scripts/42-enable-payton-cameras.py`, sourcing vendor tables from `vendor-blobs/`) to:
     * Report `vt_clk` in `V4L2_CID_PIXEL_RATE` (matching `HTS × VTS × FPS`), reject active pad-format changes with `-EBUSY` while streaming, guard `pm_runtime_get_if_active() <= 0`, allow `V4L2_CID_LINK_FREQ` updates during live mode transitions, and poll Samsung ISOCELL `FRM_CNT (0x0005) == 0xff` (`SW_STANDBY`).
     * Compute `s5k3p8sp` MIPI `link_freq` directly from its PLL registers `0x030c` / `0x030e` (`24 MHz / 4 * 114 = 684 MHz` for `2304×1728 @ 30 FPS` Mode 1, correcting vendor metadata's erroneous `366 MHz` entry).

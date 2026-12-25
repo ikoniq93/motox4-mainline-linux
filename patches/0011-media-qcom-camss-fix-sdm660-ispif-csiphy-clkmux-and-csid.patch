@@ -9,9 +9,9 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 3. Populate csiphy_res_660[].clock_rate[4] (164.57..384 MHz) for csi0..2_phy
    so csiphy_clk_src does not remain stuck at 19.2 MHz XO.
 4. Preserve csiphy->timer_clk_rate when setting non-timer CSIPHY clocks.
-5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put when camss->ispif is present
-   and id >= vfe_num, fixing -EINVAL on CSID2 and CSID3 (4 CSIDs vs 2 VFEs)
-   without altering VFE0/1 power ordering on CSID0/1, and guard NULL genpd.
+5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put on CAMSS_660 (where CSID0..3
+   sit in CAMSS_TOP_GDSC ahead of ISPIF and route dynamically to VFE0..1 rather
+   than 1:1 CSID[id]->VFE[id]), and guard NULL camss->genpd on detach.
 ---
 diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
 index 539ac4888..e6059003e 100644
@@ -41,7 +41,7 @@ index 539ac4888..e6059003e 100644
  			devm_platform_ioremap_resource_byname(pdev, res->reg[1]);
  		if (IS_ERR(csiphy->base_clk_mux))
 diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
-index 68491b16d..1875720f0 100644
+index 68491b16d..3317ed70f 100644
 --- a/drivers/media/platform/qcom/camss/camss.c
 +++ b/drivers/media/platform/qcom/camss/camss.c
 @@ -830,6 +830,8 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
@@ -71,28 +71,30 @@ index 68491b16d..1875720f0 100644
  				{ 0 } },
  		.reg = { "csiphy2", "csiphy2_clk_mux" },
  		.interrupt = { "csiphy2" },
-@@ -4699,6 +4705,10 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+@@ -4699,6 +4705,12 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
  {
  	int ret = -EINVAL;
  
-+	/* ISPIF SoCs with more CSIDs than VFEs (e.g. SDM630/660 CSID2..3) */
-+	if (camss->ispif && id >= camss->res->vfe_num)
++	/* On SDM630/660 (CAMSS_660), CSID0..3 sit ahead of ISPIF in CAMSS_TOP_GDSC
++	 * and route dynamically to VFE0..1 rather than 1:1 CSID[id]->VFE[id].
++	 */
++	if (camss->res->version == CAMSS_660)
 +		return 0;
 +
  	if (id < camss->res->vfe_num) {
  		struct vfe_device *vfe = &camss->vfe[id];
  
-@@ -4710,6 +4720,9 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+@@ -4710,6 +4722,9 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
  
  static int vfe_parent_dev_ops_put(struct camss *camss, int id)
  {
-+	if (camss->ispif && id >= camss->res->vfe_num)
++	if (camss->res->version == CAMSS_660)
 +		return 0;
 +
  	if (id < camss->res->vfe_num) {
  		struct vfe_device *vfe = &camss->vfe[id];
  
-@@ -5348,7 +5361,8 @@ static void camss_genpd_cleanup(struct camss *camss)
+@@ -5348,7 +5363,8 @@ static void camss_genpd_cleanup(struct camss *camss)
  	if (camss->genpd_link)
  		device_link_del(camss->genpd_link);
  
@@ -102,7 +104,7 @@ index 68491b16d..1875720f0 100644
  }
  
  /*
-@@ -5393,7 +5407,8 @@ static int camss_probe(struct platform_device *pdev)
+@@ -5393,7 +5409,8 @@ static int camss_probe(struct platform_device *pdev)
  	if (camss->res->version == CAMSS_8x16 ||
  	    camss->res->version == CAMSS_8x39 ||
  	    camss->res->version == CAMSS_8x53 ||

@@ -52,7 +52,7 @@ index d04bd5724..a784f961d 100644
  obj-$(CONFIG_VIDEO_SAA6752HS) += saa6752hs.o
 diff --git a/drivers/media/i2c/s5k2l7.c b/drivers/media/i2c/s5k2l7.c
 new file mode 100644
-index 000000000..4d1bf6ffc
+index 000000000..59c0eb4b1
 --- /dev/null
 +++ b/drivers/media/i2c/s5k2l7.c
 @@ -0,0 +1,1315 @@
@@ -1273,8 +1273,8 @@ index 000000000..4d1bf6ffc
 +
 +	ret = s5k2l7_power_on(sensor->dev);
 +	if (ret) {
-+	if (sensor->vcm_client)
-+		i2c_unregister_device(sensor->vcm_client);
++		if (sensor->vcm_client)
++			i2c_unregister_device(sensor->vcm_client);
 +		return ret;
 +	}
 +

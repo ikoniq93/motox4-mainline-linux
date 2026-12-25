@@ -1456,8 +1456,10 @@ new_parent_ops = """static int vfe_parent_dev_ops_get(struct camss *camss, int i
 {
 \tint ret = -EINVAL;
 
-\t/* ISPIF SoCs with more CSIDs than VFEs (e.g. SDM630/660 CSID2..3) */
-\tif (camss->ispif && id >= camss->res->vfe_num)
+\t/* On SDM630/660 (CAMSS_660), CSID0..3 sit ahead of ISPIF in CAMSS_TOP_GDSC
+\t * and route dynamically to VFE0..1 rather than 1:1 CSID[id]->VFE[id].
+\t */
+\tif (camss->res->version == CAMSS_660)
 \t\treturn 0;
 
 \tif (id < camss->res->vfe_num) {
@@ -1471,7 +1473,7 @@ new_parent_ops = """static int vfe_parent_dev_ops_get(struct camss *camss, int i
 
 static int vfe_parent_dev_ops_put(struct camss *camss, int id)
 {
-\tif (camss->ispif && id >= camss->res->vfe_num)
+\tif (camss->res->version == CAMSS_660)
 \t\treturn 0;
 
 \tif (id < camss->res->vfe_num) {
@@ -1549,9 +1551,9 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 3. Populate csiphy_res_660[].clock_rate[4] (164.57..384 MHz) for csi0..2_phy
    so csiphy_clk_src does not remain stuck at 19.2 MHz XO.
 4. Preserve csiphy->timer_clk_rate when setting non-timer CSIPHY clocks.
-5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put when camss->ispif is present
-   and id >= vfe_num, fixing -EINVAL on CSID2 and CSID3 (4 CSIDs vs 2 VFEs)
-   without altering VFE0/1 power ordering on CSID0/1, and guard NULL genpd.
+5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put on CAMSS_660 (where CSID0..3
+   sit in CAMSS_TOP_GDSC ahead of ISPIF and route dynamically to VFE0..1 rather
+   than 1:1 CSID[id]->VFE[id]), and guard NULL camss->genpd on detach.
 ---
 """ + diff_camss
 )

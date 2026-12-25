@@ -9,7 +9,7 @@ Samsung ISOCELL camera sensors on Motorola Moto X4 (payton):
 - Front Selfie:   S5K3P8SP (16 MP, cci_i2c1 @ 0x10 -> csiphy2)
 ---
 diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
-index 703314efa..dc9cd7b00 100644
+index 703314e..dc9cd7b 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 @@ -6,6 +6,7 @@
@@ -20,7 +20,7 @@ index 703314efa..dc9cd7b00 100644
  #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
  #include "sdm630.dtsi"
  #include "pm660.dtsi"
-@@ -131,6 +132,64 @@ vph_pwr: regulator-vph-pwr {
+@@ -131,6 +132,64 @@
  		regulator-always-on;
  		regulator-boot-on;
  	};
@@ -85,7 +85,7 @@ index 703314efa..dc9cd7b00 100644
  };
  
  &adreno_gpu {
-@@ -213,6 +272,27 @@ &pm660_rradc {
+@@ -213,6 +272,27 @@
  };
  
  &pm660l_gpios {
@@ -113,7 +113,7 @@ index 703314efa..dc9cd7b00 100644
  	vol_up_default: vol-up-default-state {
  		pins = "gpio7";
  		function = PMIC_GPIO_FUNC_NORMAL;
-@@ -283,6 +363,12 @@ vreg_l2b_2p95: l2 {
+@@ -283,6 +363,12 @@
  			regulator-allow-set-load;
  		};
  
@@ -126,7 +126,7 @@ index 703314efa..dc9cd7b00 100644
  		vreg_l4b_2p95: l4 {
  			regulator-min-microvolt = <1700000>;
  			regulator-max-microvolt = <2950000>;
-@@ -310,6 +396,8 @@ regulators-1 {
+@@ -310,6 +396,8 @@
  		compatible = "qcom,rpm-pm660-regulators";
  
  		vdd_s4-supply = <&vph_pwr>;
@@ -135,7 +135,7 @@ index 703314efa..dc9cd7b00 100644
  		vdd_l8_l9_l10_l11_l12_l13_l14-supply = <&vreg_s4a_2p04>;
  
  		vreg_l1a_1p225: l1 {
-@@ -322,6 +410,12 @@ vreg_s4a_2p04: s4 {
+@@ -322,6 +410,12 @@
  			regulator-max-microvolt = <2040000>;
  		};
  
@@ -148,7 +148,7 @@ index 703314efa..dc9cd7b00 100644
  		vreg_l5a_0p848: l5 {
  			regulator-min-microvolt = <848000>;
  			regulator-max-microvolt = <848000>;
-@@ -396,6 +490,62 @@ &tlmm {
+@@ -396,6 +490,62 @@
  	/* blsp_spi1 */
  	gpio-reserved-ranges = <0 4>;
  
@@ -211,7 +211,7 @@ index 703314efa..dc9cd7b00 100644
  	panel_reset_active: panel-reset-active-state {
  		pins = "gpio53";
  		function = "gpio";
-@@ -444,3 +594,147 @@ &venus {
+@@ -444,3 +594,147 @@
  	firmware-name = "qcom/sdm630/motorola/payton/venus.mbn";
  	status = "okay";
  };
