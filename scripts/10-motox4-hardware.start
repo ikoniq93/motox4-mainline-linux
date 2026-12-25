@@ -133,10 +133,25 @@ fi
         sleep 1
     done
     if ip link show wlan0 >/dev/null 2>&1; then
-        ip link set wlan0 up 2>/dev/null || true
-        if [ -f /etc/wpa_supplicant/wpa_supplicant.conf ]; then
-            pidof wpa_supplicant >/dev/null 2>&1 || wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf >/var/log/wpa_supplicant.log 2>&1
-            pidof dhcpcd >/dev/null 2>&1 || dhcpcd -b wlan0 >/var/log/dhcpcd.log 2>&1
+        WIFIMAC=$(sed -n 's/.*androidboot\.wifimacaddr=\([^ ,]*\).*/\1/p' /proc/cmdline)
+        if pidof NetworkManager >/dev/null 2>&1 || [ -e /etc/runlevels/default/networkmanager ]; then
+            if [ -n "$WIFIMAC" ] && [ ! -f /etc/NetworkManager/conf.d/20-motox4-wifimac.conf ]; then
+                mkdir -p /etc/NetworkManager/conf.d
+                printf '[connection-motox4-wifimac]\nmatch-device=interface-name:wlan0\nwifi.cloned-mac-address=%s\n' "$WIFIMAC" \
+                    > /etc/NetworkManager/conf.d/20-motox4-wifimac.conf
+            fi
+            pidof NetworkManager >/dev/null 2>&1 || /etc/init.d/networkmanager start >/dev/null 2>&1 || true
+            nmcli radio wifi on >/dev/null 2>&1 || true
+        else
+            if [ -n "$WIFIMAC" ]; then
+                ip link set dev wlan0 down 2>/dev/null || true
+                ip link set dev wlan0 address "$WIFIMAC" 2>/dev/null || true
+            fi
+            ip link set wlan0 up 2>/dev/null || true
+            if [ -f /etc/wpa_supplicant/wpa_supplicant.conf ]; then
+                pidof wpa_supplicant >/dev/null 2>&1 || wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf >/var/log/wpa_supplicant.log 2>&1
+                pidof dhcpcd >/dev/null 2>&1 || dhcpcd -b wlan0 >/var/log/dhcpcd.log 2>&1
+            fi
         fi
     fi
     if [ -x /usr/bin/qmicli ]; then
