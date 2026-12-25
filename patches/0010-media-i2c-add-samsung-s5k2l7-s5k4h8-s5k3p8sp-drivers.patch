@@ -52,10 +52,10 @@ index d04bd5724..a784f961d 100644
  obj-$(CONFIG_VIDEO_SAA6752HS) += saa6752hs.o
 diff --git a/drivers/media/i2c/s5k2l7.c b/drivers/media/i2c/s5k2l7.c
 new file mode 100644
-index 000000000..38f10c50f
+index 000000000..4d1bf6ffc
 --- /dev/null
 +++ b/drivers/media/i2c/s5k2l7.c
-@@ -0,0 +1,1493 @@
+@@ -0,0 +1,1315 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K2L7 12MP Dual-Pixel image sensor driver
@@ -96,7 +96,6 @@ index 000000000..38f10c50f
 +static const s64 s5k2l7_link_freq_menu[] = {
 +	666000000ULL,
 +	351000000ULL,
-+	550000000ULL,
 +};
 +
 +static const char * const s5k2l7_supply_names[] = {
@@ -767,174 +766,6 @@ index 000000000..38f10c50f
 +	{ CCI_REG16(0x6218), 0x79f0 },
 +};
 +
-+static const struct cci_reg_sequence s5k2l7_mode_2016x1136_120fps_regs[] = {
-+	{ CCI_REG16(0x6028), 0x4000 },
-+	{ CCI_REG16(0x6214), 0x7970 },
-+	{ CCI_REG16(0x6218), 0x7150 },
-+	{ CCI_REG16(0x0344), 0x0000 },
-+	{ CCI_REG16(0x0346), 0x0170 },
-+	{ CCI_REG16(0x0348), 0x1fbf },
-+	{ CCI_REG16(0x034a), 0x0a5f },
-+	{ CCI_REG16(0x034c), 0x07e0 },
-+	{ CCI_REG16(0x034e), 0x0470 },
-+	{ CCI_REG16(0x0408), 0x0008 },
-+	{ CCI_REG16(0x040a), 0x0004 },
-+	{ CCI_REG16(0x0900), 0x0242 },
-+	{ CCI_REG16(0x0380), 0x0001 },
-+	{ CCI_REG16(0x0382), 0x0003 },
-+	{ CCI_REG16(0x0384), 0x0001 },
-+	{ CCI_REG16(0x0386), 0x0003 },
-+	{ CCI_REG16(0x0400), 0x0000 },
-+	{ CCI_REG16(0x0404), 0x0010 },
-+	{ CCI_REG16(0x3060), 0x0000 },
-+	{ CCI_REG16(0x0114), 0x0300 },
-+	{ CCI_REG16(0x0110), 0x1002 },
-+	{ CCI_REG16(0x0136), 0x1800 },
-+	{ CCI_REG16(0x0304), 0x0006 },
-+	{ CCI_REG16(0x0306), 0x01e0 },
-+	{ CCI_REG16(0x0302), 0x0001 },
-+	{ CCI_REG16(0x0300), 0x0004 },
-+	{ CCI_REG16(0x030c), 0x0001 },
-+	{ CCI_REG16(0x030e), 0x0004 },
-+	{ CCI_REG16(0x0310), 0x00b6 },
-+	{ CCI_REG16(0x0312), 0x0000 },
-+	{ CCI_REG16(0x030a), 0x0001 },
-+	{ CCI_REG16(0x0308), 0x0008 },
-+	{ CCI_REG16(0x0342), 0x13c8 },
-+	{ CCI_REG16(0x0340), 0x062b },
-+	{ CCI_REG16(0x021e), 0x0000 },
-+	{ CCI_REG16(0x3098), 0x0100 },
-+	{ CCI_REG16(0x309a), 0x0002 },
-+	{ CCI_REG16(0x30bc), 0x0031 },
-+	{ CCI_REG16(0x30a6), 0x0000 },
-+	{ CCI_REG16(0x30a8), 0x0000 },
-+	{ CCI_REG16(0x30aa), 0x0000 },
-+	{ CCI_REG16(0x30ac), 0x0000 },
-+	{ CCI_REG16(0x30a0), 0x0000 },
-+	{ CCI_REG16(0x30a4), 0x0000 },
-+	{ CCI_REG16(0xf41e), 0x2100 },
-+	{ CCI_REG16(0x6a0c), 0xffff },
-+	{ CCI_REG16(0x6028), 0x2000 },
-+	{ CCI_REG16(0x602a), 0x1638 },
-+	{ CCI_REG16(0x6f12), 0x0808 },
-+	{ CCI_REG16(0x602a), 0x1630 },
-+	{ CCI_REG16(0x6f12), 0x0808 },
-+	{ CCI_REG16(0x602a), 0x160e },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x602a), 0x16ce },
-+	{ CCI_REG16(0x6f12), 0x0800 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x0bd8 },
-+	{ CCI_REG16(0x6f12), 0x0420 },
-+	{ CCI_REG16(0x602a), 0x0af8 },
-+	{ CCI_REG16(0x6f12), 0x0008 },
-+	{ CCI_REG16(0x602a), 0x27b8 },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x602a), 0x2aa8 },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x602a), 0x09ac },
-+	{ CCI_REG16(0x6f12), 0x07ff },
-+	{ CCI_REG16(0x602a), 0x09aa },
-+	{ CCI_REG16(0x6f12), 0x07ff },
-+	{ CCI_REG16(0x602a), 0x0b02 },
-+	{ CCI_REG16(0x6f12), 0x0180 },
-+	{ CCI_REG16(0x602a), 0x1698 },
-+	{ CCI_REG16(0x6f12), 0x0080 },
-+	{ CCI_REG16(0x602a), 0x16c6 },
-+	{ CCI_REG16(0x6f12), 0x12af },
-+	{ CCI_REG16(0x6f12), 0x0328 },
-+	{ CCI_REG16(0x602a), 0x1604 },
-+	{ CCI_REG16(0x6f12), 0x0104 },
-+	{ CCI_REG16(0x602a), 0x14ca },
-+	{ CCI_REG16(0x6f12), 0x027c },
-+	{ CCI_REG16(0x602a), 0x0daa },
-+	{ CCI_REG16(0x6f12), 0x0418 },
-+	{ CCI_REG16(0x602a), 0x0c12 },
-+	{ CCI_REG16(0x6f12), 0x028a },
-+	{ CCI_REG16(0x602a), 0x0d6a },
-+	{ CCI_REG16(0x6f12), 0x028a },
-+	{ CCI_REG16(0x602a), 0x0d8a },
-+	{ CCI_REG16(0x6f12), 0x028a },
-+	{ CCI_REG16(0x602a), 0x0d7a },
-+	{ CCI_REG16(0x6f12), 0x0418 },
-+	{ CCI_REG16(0x602a), 0x0c22 },
-+	{ CCI_REG16(0x6f12), 0x0418 },
-+	{ CCI_REG16(0x602a), 0x0b16 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x15ec },
-+	{ CCI_REG16(0x6f12), 0x0006 },
-+	{ CCI_REG16(0x602a), 0x0aec },
-+	{ CCI_REG16(0x6f12), 0x0208 },
-+	{ CCI_REG16(0x602a), 0x0c20 },
-+	{ CCI_REG16(0x6f12), 0x0361 },
-+	{ CCI_REG16(0x602a), 0x0d78 },
-+	{ CCI_REG16(0x6f12), 0x0361 },
-+	{ CCI_REG16(0x602a), 0x0d98 },
-+	{ CCI_REG16(0x6f12), 0x0361 },
-+	{ CCI_REG16(0x602a), 0x0da8 },
-+	{ CCI_REG16(0x6f12), 0x0361 },
-+	{ CCI_REG16(0x602a), 0x0bb0 },
-+	{ CCI_REG16(0x6f12), 0x0800 },
-+	{ CCI_REG16(0x602a), 0x0ae4 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x29e6 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x29f0 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x2966 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x29a6 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x2970 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x29b0 },
-+	{ CCI_REG16(0x6f12), 0x0fe0 },
-+	{ CCI_REG16(0x602a), 0x0ae6 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x29e8 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x29f2 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x2968 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x29a8 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x2972 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x29b2 },
-+	{ CCI_REG16(0x6f12), 0x0bd0 },
-+	{ CCI_REG16(0x602a), 0x0b62 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x5160 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x09f2 },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x6f12), 0x2000 },
-+	{ CCI_REG16(0x602a), 0x56e6 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x56e4 },
-+	{ CCI_REG16(0x6f12), 0x0200 },
-+	{ CCI_REG16(0x602a), 0x56e2 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x56e0 },
-+	{ CCI_REG16(0x6f12), 0x000c },
-+	{ CCI_REG16(0x602a), 0x56d8 },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x602a), 0x56a2 },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x56a0 },
-+	{ CCI_REG16(0x6f12), 0x0200 },
-+	{ CCI_REG16(0x602a), 0x569e },
-+	{ CCI_REG16(0x6f12), 0x0100 },
-+	{ CCI_REG16(0x602a), 0x569c },
-+	{ CCI_REG16(0x6f12), 0x000c },
-+	{ CCI_REG16(0x602a), 0x5694 },
-+	{ CCI_REG16(0x6f12), 0x0000 },
-+	{ CCI_REG16(0x6028), 0x4000 },
-+	{ CCI_REG16(0x6214), 0x79f0 },
-+	{ CCI_REG16(0x6218), 0x79f0 },
-+};
-+
 +static const struct s5k2l7_mode s5k2l7_supported_modes[] = {
 +	{
 +		.width = 4032,
@@ -942,7 +773,7 @@ index 000000000..38f10c50f
 +		.hts = 10160,
 +		.vts = 3156,
 +		.link_freq_idx = 0,
-+		.pixel_rate = 532800000ULL,
++		.pixel_rate = 961948800ULL,
 +		.regs = s5k2l7_mode_4032x3024_30fps_regs,
 +		.num_regs = ARRAY_SIZE(s5k2l7_mode_4032x3024_30fps_regs),
 +	},
@@ -952,19 +783,9 @@ index 000000000..38f10c50f
 +		.hts = 10160,
 +		.vts = 1574,
 +		.link_freq_idx = 1,
-+		.pixel_rate = 280800000ULL,
++		.pixel_rate = 959510400ULL,
 +		.regs = s5k2l7_mode_2016x1136_60fps_regs,
 +		.num_regs = ARRAY_SIZE(s5k2l7_mode_2016x1136_60fps_regs),
-+	},
-+	{
-+		.width = 2016,
-+		.height = 1136,
-+		.hts = 5064,
-+		.vts = 1579,
-+		.link_freq_idx = 2,
-+		.pixel_rate = 440000000ULL,
-+		.regs = s5k2l7_mode_2016x1136_120fps_regs,
-+		.num_regs = ARRAY_SIZE(s5k2l7_mode_2016x1136_120fps_regs),
 +	},
 +};
 +
@@ -1029,7 +850,7 @@ index 000000000..38f10c50f
 +	    ctrl->id == V4L2_CID_HBLANK)
 +		return 0;
 +
-+	if (!pm_runtime_get_if_active(sensor->dev))
++	if (pm_runtime_get_if_active(sensor->dev) <= 0)
 +		return 0;
 +
 +	switch (ctrl->id) {
@@ -1053,7 +874,7 @@ index 000000000..38f10c50f
 +		break;
 +	}
 +
-+	pm_runtime_put(sensor->dev);
++	pm_runtime_put_autosuspend(sensor->dev);
 +	return ret;
 +}
 +
@@ -1112,15 +933,14 @@ index 000000000..38f10c50f
 +		sensor->focus = v4l2_ctrl_new_std(hdlr, &s5k2l7_ctrl_ops,
 +						  V4L2_CID_FOCUS_ABSOLUTE,
 +						  0, 1023, 1, 280);
++	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
++	if (!ret)
++		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k2l7_ctrl_ops, &props);
 +
 +	if (hdlr->error) {
 +		ret = hdlr->error;
 +		goto err_free;
 +	}
-+
-+	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
-+	if (!ret)
-+		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k2l7_ctrl_ops, &props);
 +
 +	sensor->sd.ctrl_handler = hdlr;
 +	return 0;
@@ -1138,7 +958,6 @@ index 000000000..38f10c50f
 +
 +	if (sensor->vcm_client)
 +		regulator_set_load(sensor->supplies[0].consumer, 100000);
-+
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 1);
 +	usleep_range(1000, 2000);
 +
@@ -1220,7 +1039,6 @@ index 000000000..38f10c50f
 +		sensor->vcm_pos = 0;
 +		sensor->vcm_active = true;
 +	}
-+
 +	ret = __v4l2_ctrl_handler_setup(sensor->sd.ctrl_handler);
 +	if (ret)
 +		goto err_put;
@@ -1288,6 +1106,10 @@ index 000000000..38f10c50f
 +	struct s5k2l7 *sensor = to_s5k2l7(sd);
 +	const struct s5k2l7_mode *mode;
 +	s64 hblank, vblank, exp_max, exp_def;
++
++	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
++	    v4l2_subdev_is_streaming(sd))
++		return -EBUSY;
 +
 +	mode = v4l2_find_nearest_size(s5k2l7_supported_modes,
 +				      ARRAY_SIZE(s5k2l7_supported_modes),
@@ -1451,8 +1273,8 @@ index 000000000..38f10c50f
 +
 +	ret = s5k2l7_power_on(sensor->dev);
 +	if (ret) {
-+		if (sensor->vcm_client)
-+			i2c_unregister_device(sensor->vcm_client);
++	if (sensor->vcm_client)
++		i2c_unregister_device(sensor->vcm_client);
 +		return ret;
 +	}
 +
@@ -1551,10 +1373,10 @@ index 000000000..38f10c50f
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/media/i2c/s5k3p8sp.c b/drivers/media/i2c/s5k3p8sp.c
 new file mode 100644
-index 000000000..fe658c9b9
+index 000000000..9cf7ae6b3
 --- /dev/null
 +++ b/drivers/media/i2c/s5k3p8sp.c
-@@ -0,0 +1,902 @@
+@@ -0,0 +1,827 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K3P8SP 16MP image sensor driver
@@ -1638,10 +1460,6 @@ index 000000000..fe658c9b9
 +	struct v4l2_ctrl *hblank;
 +	struct v4l2_ctrl *vblank;
 +	struct v4l2_ctrl *exposure;
-+	struct i2c_client *vcm_client;
-+	struct v4l2_ctrl *focus;
-+	u16 vcm_pos;
-+	bool vcm_active;
 +	const struct s5k3p8sp_mode *mode;
 +};
 +
@@ -1857,7 +1675,7 @@ index 000000000..fe658c9b9
 +		.hts = 5120,
 +		.vts = 3643,
 +		.link_freq_idx = 0,
-+		.pixel_rate = 537600000ULL,
++		.pixel_rate = 560000000ULL,
 +		.regs = s5k3p8sp_mode_4608x3456_30fps_regs,
 +		.num_regs = ARRAY_SIZE(s5k3p8sp_mode_4608x3456_30fps_regs),
 +	},
@@ -1867,7 +1685,7 @@ index 000000000..fe658c9b9
 +		.hts = 5120,
 +		.vts = 3643,
 +		.link_freq_idx = 1,
-+		.pixel_rate = 547200000ULL,
++		.pixel_rate = 560000000ULL,
 +		.regs = s5k3p8sp_mode_2304x1728_30fps_regs,
 +		.num_regs = ARRAY_SIZE(s5k3p8sp_mode_2304x1728_30fps_regs),
 +	},
@@ -1877,53 +1695,11 @@ index 000000000..fe658c9b9
 +		.hts = 5120,
 +		.vts = 911,
 +		.link_freq_idx = 2,
-+		.pixel_rate = 288000000ULL,
++		.pixel_rate = 560000000ULL,
 +		.regs = s5k3p8sp_mode_1280x720_120fps_regs,
 +		.num_regs = ARRAY_SIZE(s5k3p8sp_mode_1280x720_120fps_regs),
 +	},
 +};
-+
-+static int s5k3p8sp_vcm_write(struct s5k3p8sp *sensor, u8 addr, u16 data, u8 size)
-+{
-+	u8 buf[3];
-+	int ret;
-+
-+	if (!sensor->vcm_client)
-+		return 0;
-+	buf[0] = addr;
-+	if (size == 1) {
-+		buf[1] = data & 0xff;
-+	} else {
-+		buf[1] = (data >> 8) & 0xff;
-+		buf[2] = data & 0xff;
-+	}
-+	ret = i2c_master_send(sensor->vcm_client, (const char *)buf, size + 1);
-+	return (ret == size + 1) ? 0 : (ret < 0 ? ret : -EIO);
-+}
-+
-+static int s5k3p8sp_vcm_set_pos(struct s5k3p8sp *sensor, u16 target)
-+{
-+	int cur = sensor->vcm_pos;
-+	int tgt = min_t(int, target, 1023);
-+	int ret = 0;
-+
-+	if (!sensor->vcm_client || !sensor->vcm_active)
-+		return 0;
-+
-+	while (cur != tgt) {
-+		if (abs(tgt - cur) > 32)
-+			cur += (tgt > cur) ? 32 : -32;
-+		else
-+			cur = tgt;
-+		ret = s5k3p8sp_vcm_write(sensor, 0x00, (u16)(cur << 6), 2);
-+		if (ret)
-+			return ret;
-+		if (cur != tgt)
-+			usleep_range(1000, 1500);
-+	}
-+	sensor->vcm_pos = (u16)tgt;
-+	return 0;
-+}
 +
 +static int s5k3p8sp_set_ctrl(struct v4l2_ctrl *ctrl)
 +{
@@ -1944,7 +1720,7 @@ index 000000000..fe658c9b9
 +	    ctrl->id == V4L2_CID_HBLANK)
 +		return 0;
 +
-+	if (!pm_runtime_get_if_active(sensor->dev))
++	if (pm_runtime_get_if_active(sensor->dev) <= 0)
 +		return 0;
 +
 +	switch (ctrl->id) {
@@ -1960,15 +1736,12 @@ index 000000000..fe658c9b9
 +	case V4L2_CID_TEST_PATTERN:
 +		ret = cci_write(sensor->regmap, S5K3P8SP_REG_TEST_PATTERN, ctrl->val, NULL);
 +		break;
-+	case V4L2_CID_FOCUS_ABSOLUTE:
-+		ret = s5k3p8sp_vcm_set_pos(sensor, (u16)ctrl->val);
-+		break;
 +	default:
 +		ret = -EINVAL;
 +		break;
 +	}
 +
-+	pm_runtime_put(sensor->dev);
++	pm_runtime_put_autosuspend(sensor->dev);
 +	return ret;
 +}
 +
@@ -2023,19 +1796,14 @@ index 000000000..fe658c9b9
 +				     ARRAY_SIZE(s5k3p8sp_test_pattern_menu) - 1, 0, 0,
 +				     s5k3p8sp_test_pattern_menu);
 +
-+	if (sensor->vcm_client)
-+		sensor->focus = v4l2_ctrl_new_std(hdlr, &s5k3p8sp_ctrl_ops,
-+						  V4L2_CID_FOCUS_ABSOLUTE,
-+						  0, 1023, 1, 280);
++	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
++	if (!ret)
++		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k3p8sp_ctrl_ops, &props);
 +
 +	if (hdlr->error) {
 +		ret = hdlr->error;
 +		goto err_free;
 +	}
-+
-+	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
-+	if (!ret)
-+		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k3p8sp_ctrl_ops, &props);
 +
 +	sensor->sd.ctrl_handler = hdlr;
 +	return 0;
@@ -2050,9 +1818,6 @@ index 000000000..fe658c9b9
 +	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 +	struct s5k3p8sp *sensor = to_s5k3p8sp(sd);
 +	int ret;
-+
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 100000);
 +
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 1);
 +	usleep_range(1000, 2000);
@@ -2073,8 +1838,6 @@ index 000000000..fe658c9b9
 +	usleep_range(1500, 2500);
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 0);
 +	usleep_range(5000, 7000);
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 100000);
 +	return 0;
 +
 +disable_regulators:
@@ -2088,16 +1851,9 @@ index 000000000..fe658c9b9
 +	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 +	struct s5k3p8sp *sensor = to_s5k3p8sp(sd);
 +
-+	if (sensor->vcm_client && sensor->vcm_active) {
-+		s5k3p8sp_vcm_set_pos(sensor, 0);
-+		s5k3p8sp_vcm_write(sensor, 0x02, 0x40, 1);
-+		sensor->vcm_active = false;
-+	}
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 1);
 +	clk_disable_unprepare(sensor->mclk);
 +	regulator_bulk_disable(S5K3P8SP_NUM_SUPPLIES, sensor->supplies);
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 0);
 +	return 0;
 +}
 +
@@ -2127,13 +1883,6 @@ index 000000000..fe658c9b9
 +			sensor->vblank->val + mode->height, NULL);
 +	if (ret)
 +		goto err_put;
-+
-+	if (sensor->vcm_client && !sensor->vcm_active) {
-+		s5k3p8sp_vcm_write(sensor, 0x02, 0x00, 1);
-+		usleep_range(1000, 1500);
-+		sensor->vcm_pos = 0;
-+		sensor->vcm_active = true;
-+	}
 +
 +	ret = __v4l2_ctrl_handler_setup(sensor->sd.ctrl_handler);
 +	if (ret)
@@ -2202,6 +1951,10 @@ index 000000000..fe658c9b9
 +	struct s5k3p8sp *sensor = to_s5k3p8sp(sd);
 +	const struct s5k3p8sp_mode *mode;
 +	s64 hblank, vblank, exp_max, exp_def;
++
++	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
++	    v4l2_subdev_is_streaming(sd))
++		return -EBUSY;
 +
 +	mode = v4l2_find_nearest_size(s5k3p8sp_supported_modes,
 +				      ARRAY_SIZE(s5k3p8sp_supported_modes),
@@ -2359,8 +2112,6 @@ index 000000000..fe658c9b9
 +
 +	ret = s5k3p8sp_power_on(sensor->dev);
 +	if (ret) {
-+		if (sensor->vcm_client)
-+			i2c_unregister_device(sensor->vcm_client);
 +		return ret;
 +	}
 +
@@ -2410,8 +2161,6 @@ index 000000000..fe658c9b9
 +	v4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
 +err_power_off:
 +	s5k3p8sp_power_off(sensor->dev);
-+	if (sensor->vcm_client)
-+		i2c_unregister_device(sensor->vcm_client);
 +	return ret;
 +}
 +
@@ -2429,8 +2178,6 @@ index 000000000..fe658c9b9
 +		s5k3p8sp_power_off(sensor->dev);
 +		pm_runtime_set_suspended(sensor->dev);
 +	}
-+	if (sensor->vcm_client)
-+		i2c_unregister_device(sensor->vcm_client);
 +}
 +
 +static const struct dev_pm_ops s5k3p8sp_pm_ops = {
@@ -2459,10 +2206,10 @@ index 000000000..fe658c9b9
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/media/i2c/s5k4h8.c b/drivers/media/i2c/s5k4h8.c
 new file mode 100644
-index 000000000..7f97fa865
+index 000000000..6d9dad7c0
 --- /dev/null
 +++ b/drivers/media/i2c/s5k4h8.c
-@@ -0,0 +1,1006 @@
+@@ -0,0 +1,931 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung S5K4H8 8MP image sensor driver
@@ -2544,10 +2291,6 @@ index 000000000..7f97fa865
 +	struct v4l2_ctrl *hblank;
 +	struct v4l2_ctrl *vblank;
 +	struct v4l2_ctrl *exposure;
-+	struct i2c_client *vcm_client;
-+	struct v4l2_ctrl *focus;
-+	u16 vcm_pos;
-+	bool vcm_active;
 +	const struct s5k4h8_mode *mode;
 +};
 +
@@ -2899,48 +2642,6 @@ index 000000000..7f97fa865
 +	},
 +};
 +
-+static int s5k4h8_vcm_write(struct s5k4h8 *sensor, u8 addr, u16 data, u8 size)
-+{
-+	u8 buf[3];
-+	int ret;
-+
-+	if (!sensor->vcm_client)
-+		return 0;
-+	buf[0] = addr;
-+	if (size == 1) {
-+		buf[1] = data & 0xff;
-+	} else {
-+		buf[1] = (data >> 8) & 0xff;
-+		buf[2] = data & 0xff;
-+	}
-+	ret = i2c_master_send(sensor->vcm_client, (const char *)buf, size + 1);
-+	return (ret == size + 1) ? 0 : (ret < 0 ? ret : -EIO);
-+}
-+
-+static int s5k4h8_vcm_set_pos(struct s5k4h8 *sensor, u16 target)
-+{
-+	int cur = sensor->vcm_pos;
-+	int tgt = min_t(int, target, 1023);
-+	int ret = 0;
-+
-+	if (!sensor->vcm_client || !sensor->vcm_active)
-+		return 0;
-+
-+	while (cur != tgt) {
-+		if (abs(tgt - cur) > 32)
-+			cur += (tgt > cur) ? 32 : -32;
-+		else
-+			cur = tgt;
-+		ret = s5k4h8_vcm_write(sensor, 0x00, (u16)(cur << 6), 2);
-+		if (ret)
-+			return ret;
-+		if (cur != tgt)
-+			usleep_range(1000, 1500);
-+	}
-+	sensor->vcm_pos = (u16)tgt;
-+	return 0;
-+}
-+
 +static int s5k4h8_set_ctrl(struct v4l2_ctrl *ctrl)
 +{
 +	struct s5k4h8 *sensor = container_of(ctrl->handler, struct s5k4h8, ctrl_handler);
@@ -2960,7 +2661,7 @@ index 000000000..7f97fa865
 +	    ctrl->id == V4L2_CID_HBLANK)
 +		return 0;
 +
-+	if (!pm_runtime_get_if_active(sensor->dev))
++	if (pm_runtime_get_if_active(sensor->dev) <= 0)
 +		return 0;
 +
 +	switch (ctrl->id) {
@@ -2976,15 +2677,12 @@ index 000000000..7f97fa865
 +	case V4L2_CID_TEST_PATTERN:
 +		ret = cci_write(sensor->regmap, S5K4H8_REG_TEST_PATTERN, ctrl->val, NULL);
 +		break;
-+	case V4L2_CID_FOCUS_ABSOLUTE:
-+		ret = s5k4h8_vcm_set_pos(sensor, (u16)ctrl->val);
-+		break;
 +	default:
 +		ret = -EINVAL;
 +		break;
 +	}
 +
-+	pm_runtime_put(sensor->dev);
++	pm_runtime_put_autosuspend(sensor->dev);
 +	return ret;
 +}
 +
@@ -3039,19 +2737,14 @@ index 000000000..7f97fa865
 +				     ARRAY_SIZE(s5k4h8_test_pattern_menu) - 1, 0, 0,
 +				     s5k4h8_test_pattern_menu);
 +
-+	if (sensor->vcm_client)
-+		sensor->focus = v4l2_ctrl_new_std(hdlr, &s5k4h8_ctrl_ops,
-+						  V4L2_CID_FOCUS_ABSOLUTE,
-+						  0, 1023, 1, 280);
++	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
++	if (!ret)
++		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k4h8_ctrl_ops, &props);
 +
 +	if (hdlr->error) {
 +		ret = hdlr->error;
 +		goto err_free;
 +	}
-+
-+	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
-+	if (!ret)
-+		v4l2_ctrl_new_fwnode_properties(hdlr, &s5k4h8_ctrl_ops, &props);
 +
 +	sensor->sd.ctrl_handler = hdlr;
 +	return 0;
@@ -3066,9 +2759,6 @@ index 000000000..7f97fa865
 +	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 +	struct s5k4h8 *sensor = to_s5k4h8(sd);
 +	int ret;
-+
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 100000);
 +
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 1);
 +	usleep_range(1000, 2000);
@@ -3089,8 +2779,6 @@ index 000000000..7f97fa865
 +	usleep_range(1500, 2500);
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 0);
 +	usleep_range(5000, 7000);
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 100000);
 +	return 0;
 +
 +disable_regulators:
@@ -3104,16 +2792,9 @@ index 000000000..7f97fa865
 +	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 +	struct s5k4h8 *sensor = to_s5k4h8(sd);
 +
-+	if (sensor->vcm_client && sensor->vcm_active) {
-+		s5k4h8_vcm_set_pos(sensor, 0);
-+		s5k4h8_vcm_write(sensor, 0x02, 0x40, 1);
-+		sensor->vcm_active = false;
-+	}
 +	gpiod_set_value_cansleep(sensor->reset_gpio, 1);
 +	clk_disable_unprepare(sensor->mclk);
 +	regulator_bulk_disable(S5K4H8_NUM_SUPPLIES, sensor->supplies);
-+	if (sensor->vcm_client)
-+		regulator_set_load(sensor->supplies[0].consumer, 0);
 +	return 0;
 +}
 +
@@ -3139,13 +2820,6 @@ index 000000000..7f97fa865
 +			sensor->vblank->val + mode->height, NULL);
 +	if (ret)
 +		goto err_put;
-+
-+	if (sensor->vcm_client && !sensor->vcm_active) {
-+		s5k4h8_vcm_write(sensor, 0x02, 0x00, 1);
-+		usleep_range(1000, 1500);
-+		sensor->vcm_pos = 0;
-+		sensor->vcm_active = true;
-+	}
 +
 +	ret = __v4l2_ctrl_handler_setup(sensor->sd.ctrl_handler);
 +	if (ret)
@@ -3214,6 +2888,10 @@ index 000000000..7f97fa865
 +	struct s5k4h8 *sensor = to_s5k4h8(sd);
 +	const struct s5k4h8_mode *mode;
 +	s64 hblank, vblank, exp_max, exp_def;
++
++	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
++	    v4l2_subdev_is_streaming(sd))
++		return -EBUSY;
 +
 +	mode = v4l2_find_nearest_size(s5k4h8_supported_modes,
 +				      ARRAY_SIZE(s5k4h8_supported_modes),
@@ -3371,8 +3049,6 @@ index 000000000..7f97fa865
 +
 +	ret = s5k4h8_power_on(sensor->dev);
 +	if (ret) {
-+		if (sensor->vcm_client)
-+			i2c_unregister_device(sensor->vcm_client);
 +		return ret;
 +	}
 +
@@ -3422,8 +3098,6 @@ index 000000000..7f97fa865
 +	v4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
 +err_power_off:
 +	s5k4h8_power_off(sensor->dev);
-+	if (sensor->vcm_client)
-+		i2c_unregister_device(sensor->vcm_client);
 +	return ret;
 +}
 +
@@ -3441,8 +3115,6 @@ index 000000000..7f97fa865
 +		s5k4h8_power_off(sensor->dev);
 +		pm_runtime_set_suspended(sensor->dev);
 +	}
-+	if (sensor->vcm_client)
-+		i2c_unregister_device(sensor->vcm_client);
 +}
 +
 +static const struct dev_pm_ops s5k4h8_pm_ops = {

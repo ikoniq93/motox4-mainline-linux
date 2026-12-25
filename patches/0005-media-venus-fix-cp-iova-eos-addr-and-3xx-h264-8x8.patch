@@ -31,19 +31,19 @@ Venus 4.4 / VIDEO.VE.4.4-00060, HFI_VERSION_3XX):
      1080p60 encoding works when userspace does not explicitly set a level.
 ---
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
-index 2a0ab553c..3d824efbd 100644
+index 2a0ab553c..da1e8c8a2 100644
 --- a/drivers/media/platform/qcom/venus/core.c
 +++ b/drivers/media/platform/qcom/venus/core.c
-@@ -473,7 +473,8 @@ static int venus_probe(struct platform_device *pdev)
+@@ -473,6 +473,9 @@ static int venus_probe(struct platform_device *pdev)
  	}
  
  	ret = venus_reserve_iova_region(dev, &core->iova_state, VENUS_NP_RESERVE_IOVA_START,
--					VENUS_NP_RESERVE_IOVA_SIZE);
++					IS_V3(core) ?
 +					max_t(unsigned long, core->res->cp_size,
-+					      VENUS_NP_RESERVE_IOVA_SIZE));
++					      VENUS_NP_RESERVE_IOVA_SIZE) :
+ 					VENUS_NP_RESERVE_IOVA_SIZE);
  	if (ret)
  		goto err_core_put;
- 
 diff --git a/drivers/media/platform/qcom/venus/helpers.c b/drivers/media/platform/qcom/venus/helpers.c
 index 59eee3dd9..e58ed2085 100644
 --- a/drivers/media/platform/qcom/venus/helpers.c

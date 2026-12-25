@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Patch Megapixels 1.8.2 for Qualcomm qcom-camss (SDM660 / Motorola Moto X4):
-  1. 16-byte DMA row stride alignment in mp_pixel_format_width_to_padding()
-     (unlocks 60 FPS 2016x1136 binned live preview on S5K2L7).
+Patch Megapixels 1.8.2 for Qualcomm qcom-camss (SDM630 / Motorola Moto X4 payton):
+  1. Native 8-byte RDI DMA row stride alignment (upstream mode.c % 8) for GRBG10P.
   2. Clean Media Controller link setup: reset mutable /dev/media0 links on startup,
-     skip immutable/non-direct links without EINVAL spam.
-  3. Real-time software Auto-Exposure, Auto-Gain (V4L2_CID_ANALOGUE_GAIN + VBLANK),
+     skip immutable links without EINVAL spam.
+  3. Synchronous real-time software Auto-Exposure, Auto-Gain (V4L2_CID_ANALOGUE_GAIN + VBLANK),
      and Gray-World Auto-White-Balance for raw Bayer MIPI sensors without on-chip AEC,
-     plus exposure/gain preservation across preview <-> full-res capture mode switches.
-  4. Adreno 508 GLES preview shader blacklevel clamp (prevents inversesqrt NaN on dark
-     pixels) + live white-balance gain uniform + DNG AsShotNeutral AWB + MIPI RAW10 LSB order.
-  5. Alpine libtiff 4.7+ TIFFTAG_CFAREPEATPATTERNDIM fix.
+     preserving converged exposure/gain across preview <-> full-res capture switches.
+  4. 60 FPS 2-stage coarse + fine + parabolic-interpolated CDAF (tap-to-focus + continuous AF)
+     driving AK7371 VCM (V4L2_CID_FOCUS_ABSOLUTE) with an OpenGL ES focus reticle.
+  5. Adreno 508 GLES preview shader blacklevel clamp + live white-balance gain uniform +
+     MIPI CSI-2 RAW10 LSB order + thread-safe shutdown & buffer guards + libtiff 4.5+ CFA fix.
 """
 import sys
 from pathlib import Path
@@ -20,8 +20,10 @@ root = Path(sys.argv[1])
 
 def replace_exact(path: Path, old: str, new: str):
     txt = path.read_text(encoding="utf-8")
-    assert old in txt, f"Target not found in {path}:\n{old[:200]}"
-    assert txt.count(old) == 1, f"Target matched multiple times in {path}"
+    if old not in txt:
+        raise RuntimeError(f"Target not found in {path}:\n{old[:200]}")
+    if txt.count(old) != 1:
+        raise RuntimeError(f"Target matched {txt.count(old)} times in {path}")
     path.write_text(txt.replace(old, new, 1), encoding="utf-8")
 
 
@@ -690,8 +692,8 @@ run_software_ae_awb(struct camera_info *info, const MPBuffer *buffer)
                 } else {
                         float n_rg = 0.80f * info->awb_rg + 0.20f * rg;
                         float n_bg = 0.80f * info->awb_bg + 0.20f * bg;
-                        if (fabsf(n_rg - info->awb_rg) > 0.004f ||
-                            fabsf(n_bg - info->awb_bg) > 0.004f) {
+                        if (fabsf(n_rg - info->awb_rg) > 0.012f ||
+                            fabsf(n_bg - info->awb_bg) > 0.012f) {
                                 info->awb_rg = n_rg;
                                 info->awb_bg = n_bg;
                                 state_dirty = true;
@@ -714,12 +716,20 @@ run_software_ae_awb(struct camera_info *info, const MPBuffer *buffer)
                                 ratio = 2.40f;
                         float step = 1.0f + 0.60f * (ratio - 1.0f);
 
-                        int cur_exp = current_controls.exposure > 0 ?
-                                              current_controls.exposure :
-                                              info->sw_exposure;
-                        int cur_gain = current_controls.gain > 0 ?
-                                               current_controls.gain :
-                                               info->sw_gain;
+                        int cur_exp = current_controls.exposure_is_manual ?
+                                              (current_controls.exposure > 0 ?
+                                                       current_controls.exposure :
+                                                       info->sw_exposure) :
+                                              (info->sw_exposure > 0 ?
+                                                       info->sw_exposure :
+                                                       current_controls.exposure);
+                        int cur_gain = current_controls.gain_is_manual ?
+                                               (current_controls.gain > 0 ?
+                                                        current_controls.gain :
+                                                        info->sw_gain) :
+                                               (info->sw_gain > 0 ?
+                                                        info->sw_gain :
+                                                        current_controls.gain);
                         int g_min = info->gain_min > 0 ? info->gain_min : 32;
                         int g_max = info->gain_max > 0 ? info->gain_max : 512;
                         int base_exp_max =
@@ -743,7 +753,6 @@ run_software_ae_awb(struct camera_info *info, const MPBuffer *buffer)
                                         new_exp = (int)round(total_ev / g_min);
                                 } else if (total_ev <=
                                            (double)ext_exp_max * (g_min * 2)) {
-                                        /* Smoothly trade frame time up to ~48ms at <= ISO 200 */
                                         new_exp = (int)round(
                                                 fmin((double)ext_exp_max,
                                                      total_ev / g_min));
@@ -768,33 +777,41 @@ run_software_ae_awb(struct camera_info *info, const MPBuffer *buffer)
                         if (new_gain > g_max)
                                 new_gain = g_max;
 
+                        int needed_vb = info->cur_vblank;
+                        bool vb_changed = false;
                         if (info->has_vblank && !current_controls.exposure_is_manual) {
                                 int needed_vts = MAX(info->base_vts, new_exp + 16);
-                                int needed_vb = needed_vts - (int)mode.height;
+                                needed_vb = needed_vts - (int)mode.height;
                                 if (needed_vb < info->base_vblank)
                                         needed_vb = info->base_vblank;
-                                if (abs(needed_vb - info->cur_vblank) >= 8) {
-                                        mp_camera_control_set_int32_bg(
-                                                info->camera,
-                                                V4L2_CID_VBLANK,
-                                                needed_vb);
-                                        info->cur_vblank = needed_vb;
-                                }
+                                vb_changed = abs(needed_vb - info->cur_vblank) >= 8;
                         }
+                        bool exp_changed = !current_controls.exposure_is_manual &&
+                                           abs(new_exp - cur_exp) >= 2;
 
-                        if (!current_controls.exposure_is_manual &&
-                            abs(new_exp - cur_exp) >= 2) {
-                                mp_camera_control_set_int32_bg(info->camera,
-                                                               V4L2_CID_EXPOSURE,
-                                                               new_exp);
+                        /* Synchronous V4L2 writes (zero fork()): raise VBLANK before EXPOSURE,
+                         * lower EXPOSURE before VBLANK so kernel range clamping never truncates. */
+                        if (vb_changed && needed_vb >= info->cur_vblank) {
+                                mp_camera_control_set_int32(
+                                        info->camera, V4L2_CID_VBLANK, needed_vb);
+                                info->cur_vblank = needed_vb;
+                        }
+                        if (exp_changed) {
+                                mp_camera_control_set_int32(
+                                        info->camera, V4L2_CID_EXPOSURE, new_exp);
                                 info->sw_exposure = new_exp;
                                 current_controls.exposure = new_exp;
                                 state_dirty = true;
                         }
+                        if (vb_changed && needed_vb < info->cur_vblank) {
+                                mp_camera_control_set_int32(
+                                        info->camera, V4L2_CID_VBLANK, needed_vb);
+                                info->cur_vblank = needed_vb;
+                        }
 
                         if (!current_controls.gain_is_manual && info->gain_ctrl &&
                             abs(new_gain - cur_gain) >= 1) {
-                                mp_camera_control_set_int32_bg(
+                                mp_camera_control_set_int32(
                                         info->camera, info->gain_ctrl, new_gain);
                                 info->sw_gain = new_gain;
                                 current_controls.gain = new_gain;
@@ -838,6 +855,11 @@ measure_bayer_focus(const MPBuffer *buffer,
         int py0 = MAX(2, (int)((roi_y - 0.13f) * pair_h));
         int py1 = MIN(pair_h - 3, (int)((roi_y + 0.13f) * pair_h));
 
+        const int bl = camera->blacklevel > 0 ? (int)camera->blacklevel : 64;
+        const int g_col = (mode.pixel_format == MP_PIXEL_FMT_RGGB10P ||
+                           mode.pixel_format == MP_PIXEL_FMT_BGGR10P) ?
+                                  1 :
+                                  0;
         double hf = 0.0, mf = 0.0, sum_g = 0.0;
         int cnt = 0;
 
@@ -853,11 +875,16 @@ measure_bayer_focus(const MPBuffer *buffer,
                         const uint8_t *pu = r_up + (size_t)qx * 5;
                         const uint8_t *pd = r_dn + (size_t)qx * 5;
 
-                        int g0 = (p0[0] << 2) | (p0[4] & 0x03);
-                        int g1 = (p0[2] << 2) | ((p0[4] >> 4) & 0x03);
-                        int g2 = (p0[5] << 2) | (p0[9] & 0x03);
-                        int gu = (pu[0] << 2) | (pu[4] & 0x03);
-                        int gd = (pd[0] << 2) | (pd[4] & 0x03);
+                        int g0 = (p0[g_col] << 2) |
+                                 ((p0[4] >> (2 * g_col)) & 0x03);
+                        int g1 = (p0[2 + g_col] << 2) |
+                                 ((p0[4] >> (2 * (2 + g_col))) & 0x03);
+                        int g2 = (p0[5 + g_col] << 2) |
+                                 ((p0[9] >> (2 * g_col)) & 0x03);
+                        int gu = (pu[g_col] << 2) |
+                                 ((pu[4] >> (2 * g_col)) & 0x03);
+                        int gd = (pd[g_col] << 2) |
+                                 ((pd[4] >> (2 * g_col)) & 0x03);
 
                         int dh = abs(2 * g1 - g0 - g2);
                         int dv = abs(2 * g0 - gu - gd);
@@ -873,7 +900,7 @@ measure_bayer_focus(const MPBuffer *buffer,
                         if (gv > 10)
                                 mf += (double)(gv - 10) * (gv - 10);
 
-                        sum_g += MAX(0, g0 - 64);
+                        sum_g += MAX(0, g0 - bl);
                         ++cnt;
                 }
         }
@@ -978,8 +1005,12 @@ run_software_cdaf(struct camera_info *info, const MPBuffer *buffer)
                         ++info->cdaf_change_streak;
                         if (info->cdaf_change_streak >= 3) {
                                 info->cdaf_change_streak = 0;
-                                cdaf_begin_sweep(
-                                        info, 0.5f, 0.5f, 0.5f, 0.5f, false);
+                                cdaf_begin_sweep(info,
+                                                 info->cdaf_ui_x,
+                                                 info->cdaf_ui_y,
+                                                 info->cdaf_roi_x,
+                                                 info->cdaf_roi_y,
+                                                 false);
                         }
                 } else {
                         info->cdaf_change_streak = 0;
@@ -1039,7 +1070,7 @@ run_software_cdaf(struct camera_info *info, const MPBuffer *buffer)
                 double s_r = info->cdaf_scores[k + 1];
                 double denom = s_l - 2.0 * s_c + s_r;
                 if (denom < -1e-6) {
-                        double delta = 0.5 * (s_l - s_r) / (-denom);
+                        double delta = 0.5 * (s_l - s_r) / denom;
                         if (delta < -0.5)
                                 delta = -0.5;
                         if (delta > 0.5)
@@ -1076,6 +1107,95 @@ setup(MPPipeline *pipeline, const void *data)
         mp_device_list_free(init_list);
 
         for (size_t i = 0; i < MP_MAX_CAMERAS; ++i) {""",
+)
+
+replace_exact(
+    root / "src/io_pipeline.c",
+    """void
+mp_io_pipeline_stop()
+{
+        if (capture_source) {
+                g_source_destroy(capture_source);
+        }
+
+        clean_cameras();
+
+        mp_pipeline_free(pipeline);
+
+        mp_process_pipeline_stop();
+}""",
+    """static void
+stop_io_cb(MPPipeline *pl, const void *data)
+{
+        if (capture_source) {
+                g_source_destroy(capture_source);
+                capture_source = NULL;
+        }
+        if (camera) {
+                struct camera_info *info = &cameras[camera->index];
+                if (info->camera && mp_camera_is_capturing(info->camera)) {
+                        mp_camera_stop_capture(info->camera);
+                }
+        }
+}
+
+void
+mp_io_pipeline_stop()
+{
+        if (!pipeline)
+                return;
+
+        mp_pipeline_invoke(pipeline, stop_io_cb, NULL, 0);
+        mp_pipeline_sync(pipeline);
+        mp_process_pipeline_sync();
+        mp_process_pipeline_stop();
+
+        mp_pipeline_invoke(pipeline, (MPPipelineCallback)clean_cameras, NULL, 0);
+        mp_pipeline_free(pipeline);
+        pipeline = NULL;
+}""",
+)
+
+replace_exact(
+    root / "src/io_pipeline.c",
+    """static void
+release_buffer(MPPipeline *pipeline, const uint32_t *buffer_index)
+{
+        struct camera_info *info = &cameras[camera->index];
+
+        mp_camera_release_buffer(info->camera, *buffer_index);
+}
+
+void
+mp_io_pipeline_release_buffer(uint32_t buffer_index)
+{
+        mp_pipeline_invoke(pipeline,
+                           (MPPipelineCallback)release_buffer,
+                           &buffer_index,
+                           sizeof(uint32_t));
+}""",
+    """static void
+release_buffer(MPPipeline *pipeline, const uint32_t *buffer_index)
+{
+        if (!camera)
+                return;
+        struct camera_info *info = &cameras[camera->index];
+        if (!info->camera)
+                return;
+
+        mp_camera_release_buffer(info->camera, *buffer_index);
+}
+
+void
+mp_io_pipeline_release_buffer(uint32_t buffer_index)
+{
+        if (!pipeline)
+                return;
+        mp_pipeline_invoke(pipeline,
+                           (MPPipelineCallback)release_buffer,
+                           &buffer_index,
+                           sizeof(uint32_t));
+}""",
 )
 
 replace_exact(
@@ -1122,7 +1242,7 @@ focus(MPPipeline *pipeline, const void *data)
 static void
 focus_at_cb(MPPipeline *pipeline, const struct focus_req *req)
 {
-        if (!camera)
+        if (!camera || captures_remaining > 0)
                 return;
         struct camera_info *info = &cameras[camera->index];
         if (info->has_focus_abs) {
@@ -1203,11 +1323,20 @@ replace_exact(
                 mp_main_set_focus_status(info->cdaf_ui_x, info->cdaf_ui_y, 0);
         }
 
-        int saved_exp = current_controls.exposure > 0 ?
-                                current_controls.exposure :
-                                info->sw_exposure;
-        int saved_gain = current_controls.gain > 0 ? current_controls.gain :
-                                                     info->sw_gain;
+        int saved_exp = current_controls.exposure_is_manual ?
+                                (current_controls.exposure > 0 ?
+                                         current_controls.exposure :
+                                         info->sw_exposure) :
+                                (info->sw_exposure > 0 ?
+                                         info->sw_exposure :
+                                         current_controls.exposure);
+        int saved_gain = current_controls.gain_is_manual ?
+                                 (current_controls.gain > 0 ?
+                                          current_controls.gain :
+                                          info->sw_gain) :
+                                 (info->sw_gain > 0 ?
+                                          info->sw_gain :
+                                          current_controls.gain);
 
         // Disable the autogain/exposure while taking the burst
         if (info->has_auto_gain)
@@ -1264,29 +1393,31 @@ replace_exact(
             current_controls.exposure != desired_controls.exposure) {
                 mp_camera_control_set_int32_bg(
                         info->camera, V4L2_CID_EXPOSURE, desired_controls.exposure);
-        }""",
+        }
+
+        current_controls = desired_controls;""",
     """        if (info->has_auto_gain &&
             current_controls.gain_is_manual != desired_controls.gain_is_manual) {
-                mp_camera_control_set_bool_bg(info->camera,
-                                              V4L2_CID_AUTOGAIN,
-                                              !desired_controls.gain_is_manual);
+                mp_camera_control_set_bool(info->camera,
+                                           V4L2_CID_AUTOGAIN,
+                                           !desired_controls.gain_is_manual);
         }
 
         if (desired_controls.gain_is_manual &&
             current_controls.gain != desired_controls.gain) {
                 int g = MAX(info->gain_min, desired_controls.gain);
-                mp_camera_control_set_int32_bg(info->camera, info->gain_ctrl, g);
+                mp_camera_control_set_int32(info->camera, info->gain_ctrl, g);
                 info->sw_gain = g;
         }
 
         if (info->has_auto_exposure &&
             current_controls.exposure_is_manual !=
                     desired_controls.exposure_is_manual) {
-                mp_camera_control_set_int32_bg(info->camera,
-                                               V4L2_CID_EXPOSURE_AUTO,
-                                               desired_controls.exposure_is_manual ?
-                                                       V4L2_EXPOSURE_MANUAL :
-                                                       V4L2_EXPOSURE_AUTO);
+                mp_camera_control_set_int32(info->camera,
+                                            V4L2_CID_EXPOSURE_AUTO,
+                                            desired_controls.exposure_is_manual ?
+                                                    V4L2_EXPOSURE_MANUAL :
+                                                    V4L2_EXPOSURE_AUTO);
         }
 
         if (desired_controls.exposure_is_manual &&
@@ -1297,15 +1428,38 @@ replace_exact(
                         int needed_vb =
                                 MAX(info->base_vblank, needed_vts - (int)mode.height);
                         if (needed_vb != info->cur_vblank) {
-                                mp_camera_control_set_int32_bg(
+                                mp_camera_control_set_int32(
                                         info->camera, V4L2_CID_VBLANK, needed_vb);
                                 info->cur_vblank = needed_vb;
                         }
                 }
-                mp_camera_control_set_int32_bg(
+                mp_camera_control_set_int32(
                         info->camera, V4L2_CID_EXPOSURE, desired_controls.exposure);
                 info->sw_exposure = desired_controls.exposure;
-        }""",
+        }
+
+        current_controls = desired_controls;
+        if (!desired_controls.exposure_is_manual && !info->has_auto_exposure)
+                current_controls.exposure = info->sw_exposure;
+        if (!desired_controls.gain_is_manual && !info->has_auto_gain)
+                current_controls.gain = info->sw_gain;""",
+)
+
+replace_exact(
+    root / "src/io_pipeline.c",
+    """                        if (image_is_blank) {
+                                ++blank_frame_count;
+                                return;
+                        }""",
+    """                        if (image_is_blank) {
+                                ++blank_frame_count;
+                                if (camera && cameras[camera->index].camera) {
+                                        mp_camera_release_buffer(
+                                                cameras[camera->index].camera,
+                                                buffer.index);
+                                }
+                                return;
+                        }""",
 )
 
 replace_exact(
@@ -1358,12 +1512,20 @@ replace_exact(
                 mp_main_set_focus_status(info->cdaf_ui_x, info->cdaf_ui_y, 0);
         }
 
-        int saved_exp = current_controls.exposure > 0 ?
-                                                current_controls.exposure :
-                                                info->sw_exposure;
-                        int saved_gain = current_controls.gain > 0 ?
-                                                 current_controls.gain :
-                                                 info->sw_gain;
+        int saved_exp = current_controls.exposure_is_manual ?
+                                                (current_controls.exposure > 0 ?
+                                                         current_controls.exposure :
+                                                         info->sw_exposure) :
+                                                (info->sw_exposure > 0 ?
+                                                         info->sw_exposure :
+                                                         current_controls.exposure);
+                        int saved_gain = current_controls.gain_is_manual ?
+                                                 (current_controls.gain > 0 ?
+                                                          current_controls.gain :
+                                                          info->sw_gain) :
+                                                 (info->sw_gain > 0 ?
+                                                          info->sw_gain :
+                                                          current_controls.gain);
 
                         // Restore the auto exposure and gain if needed
                         if (!current_controls.exposure_is_manual &&
@@ -1545,7 +1707,7 @@ mp_camera_release_buffer(MPCamera *camera, uint32_t buffer_index)
     """bool
 mp_camera_release_buffer(MPCamera *camera, uint32_t buffer_index)
 {
-        if (buffer_index >= camera->num_buffers ||
+        if (!camera || buffer_index >= camera->num_buffers ||
             !camera->buffer_dequeued[buffer_index]) {
                 return true;
         }
@@ -1557,6 +1719,7 @@ mp_camera_release_buffer(MPCamera *camera, uint32_t buffer_index)
 replace_exact(
     root / "src/main.c",
     "static MPZBarScanResult *zbar_result = NULL;",
+    "#include <math.h>\n"
     "static MPZBarScanResult *zbar_result = NULL;\n"
     "static int focus_ui_status = 0;\n"
     "static float focus_ui_x = 0.5f;\n"
@@ -1646,20 +1809,24 @@ replace_exact(
                 else
                         glUniform4f(solid_uniform_color, 0.18f, 0.92f, 0.36f, 0.92f);
 
+                float off_x, off_y, sz_x, sz_y;
+                position_preview(&off_x, &off_y, &sz_x, &sz_y);
+                float aspect = sz_x / fmaxf(1.0f, sz_y);
                 float cx = 2.0f * focus_ui_x - 1.0f;
                 float cy = 1.0f - 2.0f * focus_ui_y;
                 float rx = 0.12f;
-                float ry = rx * ((float)preview_width / fmaxf(1.0f, (float)preview_height));
-                float t = 0.010f;
+                float ry = rx * aspect;
+                float tx = 0.010f;
+                float ty = tx * aspect;
                 float bars[4][8] = {
                         { cx - rx, cy + ry, cx + rx, cy + ry,
-                          cx - rx, cy + ry - t, cx + rx, cy + ry - t },
-                        { cx - rx, cy - ry + t, cx + rx, cy - ry + t,
+                          cx - rx, cy + ry - ty, cx + rx, cy + ry - ty },
+                        { cx - rx, cy - ry + ty, cx + rx, cy - ry + ty,
                           cx - rx, cy - ry, cx + rx, cy - ry },
-                        { cx - rx, cy + ry, cx - rx + t, cy + ry,
-                          cx - rx, cy - ry, cx - rx + t, cy - ry },
-                        { cx + rx - t, cy + ry, cx + rx, cy + ry,
-                          cx + rx - t, cy - ry, cx + rx, cy - ry },
+                        { cx - rx, cy + ry, cx - rx + tx, cy + ry,
+                          cx - rx, cy - ry, cx - rx + tx, cy - ry },
+                        { cx + rx - tx, cy + ry, cx + rx, cy + ry,
+                          cx + rx - tx, cy - ry, cx + rx, cy - ry },
                 };
                 for (int b = 0; b < 4; ++b) {
                         glVertexAttribPointer(GL_UTIL_VERTEX_ATTRIBUTE,

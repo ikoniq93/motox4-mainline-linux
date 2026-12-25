@@ -1,42 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WS="/mnt/c/Users/edward/Documents/Antigravity/Linux Port to MotoX4"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WS="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD="/home/edward/moto-x4-build"
+LINUX_DIR="$BUILD/linux"
 ROOT_NEW="$BUILD/rootfs-bulletproof"
+MAX_BOOT_BYTES=30720000
+
+if [ ! -f "$WS/build/Image.gz-dtb" ]; then
+    echo "ERROR: $WS/build/Image.gz-dtb does not exist!" >&2
+    exit 1
+fi
+
+KREL="$(cat "$LINUX_DIR/include/config/kernel.release")"
+if [ ! -d "$ROOT_NEW/lib/modules/$KREL" ]; then
+    echo "ERROR: Initramfs module directory $ROOT_NEW/lib/modules/$KREL missing for kernel $KREL!" >&2
+    exit 1
+fi
 
 mkdir -p "$ROOT_NEW/newroot"
+install -m 0755 "$WS/scripts/initramfs-init.sh" "$ROOT_NEW/init"
 
-python3 - <<'PY'
-from pathlib import Path
+# Record deterministic SHA-256 manifest of all packaged initramfs modules so /init
+# syncs modules to microSD if and only if any .ko* or builtin metadata changed.
+(
+    cd "$ROOT_NEW/lib/modules/$KREL"
+    find . -maxdepth 6 -type f ! -name '.boot-modules.sha256' | LC_ALL=C sort | xargs sha256sum > .boot-modules.sha256
+)
 
-init_p = Path("/home/edward/moto-x4-build/rootfs-bulletproof/init")
-text = init_p.read_text()
+(
+    cd "$ROOT_NEW"
+    find . -print0 | LC_ALL=C sort -z | cpio --null -o -H newc -R 0:0 | zstd -19 -T0 -f -o "$WS/build/initramfs-bulletproof.cpio.zst"
+)
 
-old_exec = '        exec switch_root /newroot /sbin/init'
-sync_and_exec = '''        KREL="$(uname -r)"
-        if [ -d "/lib/modules/$KREL" ] && ! cmp -s "/lib/modules/$KREL/modules.builtin.modinfo" "/newroot/lib/modules/$KREL/modules.builtin.modinfo" 2>/dev/null; then
-            log "Kernel modules changed for $KREL — syncing boot modules into persistent rootfs..."
-            mkdir -p "/newroot/lib/modules/$KREL"
-            cp -af "/lib/modules/$KREL/"* "/newroot/lib/modules/$KREL/" 2>/dev/null || true
-            chroot /newroot /sbin/depmod -a "$KREL" 2>/dev/null || true
-            sync
-        fi
-        exec switch_root /newroot /sbin/init'''
-
-if 'modules.builtin.modinfo' not in text:
-    assert old_exec in text, "exec switch_root line not found"
-    text = text.replace(old_exec, sync_and_exec, 1)
-    init_p.write_text(text)
-    print("Added automatic boot-module vermagic sync before switch_root!")
-else:
-    print("Automatic boot-module vermagic sync already present in /init")
-PY
-
-chmod 0755 "$ROOT_NEW/init"
-
-(cd "$ROOT_NEW" && find . -print0 | cpio --null -o -H newc | zstd -19 -T0 -f -o "$WS/build/initramfs-bulletproof.cpio.zst")
-
+OUT_IMG="$WS/build/motox4-linux7.3-persistent-boot.img"
 mkbootimg \
     --kernel "$WS/build/Image.gz-dtb" \
     --ramdisk "$WS/build/initramfs-bulletproof.cpio.zst" \
@@ -49,13 +47,14 @@ mkbootimg \
     --os_version 15.0.0 \
     --os_patch_level 2025-02 \
     --header_version 0 \
-    -o "$WS/build/motox4-linux7.3-persistent-boot.img"
+    -o "$OUT_IMG"
 
-BYTES=$(stat -c%s "$WS/build/motox4-linux7.3-persistent-boot.img")
-echo "motox4-linux7.3-persistent-boot.img size: $BYTES bytes (payton boot_a 30000 KiB limit: 30720000)"
-if [ "$BYTES" -gt 30720000 ]; then
-    echo "ERROR: Exceeds 30720000 bytes (boot_a partition limit)!"
+BYTES=$(stat -c%s "$OUT_IMG")
+echo "motox4-linux7.3-persistent-boot.img size: $BYTES bytes (payton 30000 KiB ABL safety cap: $MAX_BOOT_BYTES; physical boot_a is 64 MiB)"
+if [ "$BYTES" -gt "$MAX_BOOT_BYTES" ]; then
+    echo "ERROR: Exceeds $MAX_BOOT_BYTES bytes (30000 KiB ABL load-buffer safety cap)!" >&2
     exit 1
 fi
-ls -lh "$WS/build/motox4-linux7.3-persistent-boot.img"
-sha256sum "$WS/build/motox4-linux7.3-persistent-boot.img"
+ls -lh "$OUT_IMG"
+SHA=$(sha256sum "$OUT_IMG" | awk '{print $1}')
+echo "$SHA  motox4-linux7.3-persistent-boot.img" | tee "$OUT_IMG.sha256"

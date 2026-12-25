@@ -24,7 +24,7 @@ patches_dir = win_root / "patches"
 build_dir = win_root / "build"
 mod_out = build_dir / "modules-out"
 mod_out.mkdir(parents=True, exist_ok=True)
-scr_dir = Path("/mnt/c/Users/edward/.gemini/antigravity/brain/8a7458c6-7c26-4c70-82e7-c63670a5835a/scratch")
+scr_dir = win_root / "vendor-blobs"
 
 # ==============================================================================
 # 1. Extract bit-exact register tables & mode timings from vendor .so libraries
@@ -115,9 +115,15 @@ def generate_driver_c(spec: dict) -> str:
     n_res = struct.unpack_from("<I", d, 0x0A841C)[0]
     modes = []
     link_freqs = []
+    seen_wh = set()
     for m in range(n_res):
         off = 0x0A8420 + m * 0x70
         w, h, llp, fll = struct.unpack_from("<4H", d, off)
+        if (w, h) in seen_wh:
+            # Skip duplicate-dimension modes (e.g. s5k2l7 2016x1136@120 after @60)
+            # since v4l2_find_nearest_size() selects by width x height.
+            continue
+        seen_wh.add((w, h))
         vt_clk, op_clk = struct.unpack_from("<2I", d, off + 8)
         _, max_fps = struct.unpack_from("<dd", d, off + 24)
         regs = parse_reg_block(d, 0x0562BC + m * 0x5DD0)
@@ -229,10 +235,15 @@ def generate_driver_c(spec: dict) -> str:
         "\tstruct v4l2_ctrl *hblank;",
         "\tstruct v4l2_ctrl *vblank;",
         "\tstruct v4l2_ctrl *exposure;",
-        "\tstruct i2c_client *vcm_client;",
-        "\tstruct v4l2_ctrl *focus;",
-        "\tu16 vcm_pos;",
-        "\tbool vcm_active;",
+    ]
+    if "vcm_addr" in spec:
+        lines += [
+            "\tstruct i2c_client *vcm_client;",
+            "\tstruct v4l2_ctrl *focus;",
+            "\tu16 vcm_pos;",
+            "\tbool vcm_active;",
+        ]
+    lines += [
         f"\tconst struct {drv}_mode *mode;",
         "};",
         "",
@@ -269,7 +280,7 @@ def generate_driver_c(spec: dict) -> str:
             f"\t\t.hts = {m['hts']},",
             f"\t\t.vts = {m['vts']},",
             f"\t\t.link_freq_idx = {m['lf_idx']},",
-            f"\t\t.pixel_rate = {m['op_clk']}ULL,",
+            f"\t\t.pixel_rate = {m['vt_clk']}ULL,",
             f"\t\t.regs = {m['c_name']},",
             f"\t\t.num_regs = ARRAY_SIZE({m['c_name']}),",
             "\t},",
@@ -330,7 +341,9 @@ def generate_driver_c(spec: dict) -> str:
             init_write_calls.append(f"\tusleep_range({delay_us}, {delay_us + 2000});")
     init_writes_c = "\n".join(init_write_calls)
 
-    lines.append(f"""static int {drv}_vcm_write(struct {drv} *sensor, u8 addr, u16 data, u8 size)
+    has_vcm = "vcm_addr" in spec
+    vcm_helpers_c = (
+        f"""static int {drv}_vcm_write(struct {drv} *sensor, u8 addr, u16 data, u8 size)
 {{
 \tu8 buf[3];
 \tint ret;
@@ -372,7 +385,49 @@ static int {drv}_vcm_set_pos(struct {drv} *sensor, u16 target)
 \treturn 0;
 }}
 
-static int {drv}_set_ctrl(struct v4l2_ctrl *ctrl)
+"""
+        if has_vcm
+        else ""
+    )
+    vcm_ctrl_case_c = (
+        f"""\tcase V4L2_CID_FOCUS_ABSOLUTE:
+\t\tret = {drv}_vcm_set_pos(sensor, (u16)ctrl->val);
+\t\tbreak;\n"""
+        if has_vcm
+        else ""
+    )
+    vcm_ctrl_init_c = (
+        f"""\tif (sensor->vcm_client)
+\t\tsensor->focus = v4l2_ctrl_new_std(hdlr, &{drv}_ctrl_ops,
+\t\t\t\t\t\t  V4L2_CID_FOCUS_ABSOLUTE,
+\t\t\t\t\t\t  0, 1023, 1, 280);\n"""
+        if has_vcm
+        else ""
+    )
+    vcm_load_on_c = "\tif (sensor->vcm_client)\n\t\tregulator_set_load(sensor->supplies[0].consumer, 100000);\n" if has_vcm else ""
+    vcm_power_off_c = (
+        f"""\tif (sensor->vcm_client && sensor->vcm_active) {{
+\t\t{drv}_vcm_set_pos(sensor, 0);
+\t\t{drv}_vcm_write(sensor, 0x02, 0x40, 1);
+\t\tsensor->vcm_active = false;
+\t}}\n"""
+        if has_vcm
+        else ""
+    )
+    vcm_load_off_c = "\tif (sensor->vcm_client)\n\t\tregulator_set_load(sensor->supplies[0].consumer, 0);\n" if has_vcm else ""
+    vcm_stream_on_c = (
+        f"""\tif (sensor->vcm_client && !sensor->vcm_active) {{
+\t\t{drv}_vcm_write(sensor, 0x02, 0x00, 1);
+\t\tusleep_range(1000, 1500);
+\t\tsensor->vcm_pos = 0;
+\t\tsensor->vcm_active = true;
+\t}}\n"""
+        if has_vcm
+        else ""
+    )
+    vcm_unreg_c = "\tif (sensor->vcm_client)\n\t\ti2c_unregister_device(sensor->vcm_client);\n" if has_vcm else ""
+
+    lines.append(f"""{vcm_helpers_c}static int {drv}_set_ctrl(struct v4l2_ctrl *ctrl)
 {{
 \tstruct {drv} *sensor = container_of(ctrl->handler, struct {drv}, ctrl_handler);
 \tconst struct {drv}_mode *mode = sensor->mode;
@@ -391,7 +446,7 @@ static int {drv}_set_ctrl(struct v4l2_ctrl *ctrl)
 \t    ctrl->id == V4L2_CID_HBLANK)
 \t\treturn 0;
 
-\tif (!pm_runtime_get_if_active(sensor->dev))
+\tif (pm_runtime_get_if_active(sensor->dev) <= 0)
 \t\treturn 0;
 
 \tswitch (ctrl->id) {{
@@ -407,15 +462,12 @@ static int {drv}_set_ctrl(struct v4l2_ctrl *ctrl)
 \tcase V4L2_CID_TEST_PATTERN:
 \t\tret = cci_write(sensor->regmap, {UP}_REG_TEST_PATTERN, ctrl->val, NULL);
 \t\tbreak;
-\tcase V4L2_CID_FOCUS_ABSOLUTE:
-\t\tret = {drv}_vcm_set_pos(sensor, (u16)ctrl->val);
-\t\tbreak;
-\tdefault:
+{vcm_ctrl_case_c}\tdefault:
 \t\tret = -EINVAL;
 \t\tbreak;
 \t}}
 
-\tpm_runtime_put(sensor->dev);
+\tpm_runtime_put_autosuspend(sensor->dev);
 \treturn ret;
 }}
 
@@ -470,19 +522,14 @@ static int {drv}_init_controls(struct {drv} *sensor)
 \t\t\t\t     ARRAY_SIZE({drv}_test_pattern_menu) - 1, 0, 0,
 \t\t\t\t     {drv}_test_pattern_menu);
 
-\tif (sensor->vcm_client)
-\t\tsensor->focus = v4l2_ctrl_new_std(hdlr, &{drv}_ctrl_ops,
-\t\t\t\t\t\t  V4L2_CID_FOCUS_ABSOLUTE,
-\t\t\t\t\t\t  0, 1023, 1, 280);
+{vcm_ctrl_init_c}\tret = v4l2_fwnode_device_parse(sensor->dev, &props);
+\tif (!ret)
+\t\tv4l2_ctrl_new_fwnode_properties(hdlr, &{drv}_ctrl_ops, &props);
 
 \tif (hdlr->error) {{
 \t\tret = hdlr->error;
 \t\tgoto err_free;
 \t}}
-
-\tret = v4l2_fwnode_device_parse(sensor->dev, &props);
-\tif (!ret)
-\t\tv4l2_ctrl_new_fwnode_properties(hdlr, &{drv}_ctrl_ops, &props);
 
 \tsensor->sd.ctrl_handler = hdlr;
 \treturn 0;
@@ -498,13 +545,8 @@ static int {drv}_power_on(struct device *dev)
 \tstruct {drv} *sensor = to_{drv}(sd);
 \tint ret;
 
-\tif (sensor->vcm_client)
-\t\tregulator_set_load(sensor->supplies[0].consumer, 100000);
-
-{power_on_seq}
-\tif (sensor->vcm_client)
-\t\tregulator_set_load(sensor->supplies[0].consumer, 100000);
-\treturn 0;
+{vcm_load_on_c}{power_on_seq}
+{vcm_load_on_c}\treturn 0;
 
 disable_regulators:
 \tgpiod_set_value_cansleep(sensor->reset_gpio, 1);
@@ -517,17 +559,10 @@ static int {drv}_power_off(struct device *dev)
 \tstruct v4l2_subdev *sd = dev_get_drvdata(dev);
 \tstruct {drv} *sensor = to_{drv}(sd);
 
-\tif (sensor->vcm_client && sensor->vcm_active) {{
-\t\t{drv}_vcm_set_pos(sensor, 0);
-\t\t{drv}_vcm_write(sensor, 0x02, 0x40, 1);
-\t\tsensor->vcm_active = false;
-\t}}
-\tgpiod_set_value_cansleep(sensor->reset_gpio, 1);
+{vcm_power_off_c}\tgpiod_set_value_cansleep(sensor->reset_gpio, 1);
 \tclk_disable_unprepare(sensor->mclk);
 \tregulator_bulk_disable({UP}_NUM_SUPPLIES, sensor->supplies);
-\tif (sensor->vcm_client)
-\t\tregulator_set_load(sensor->supplies[0].consumer, 0);
-\treturn 0;
+{vcm_load_off_c}\treturn 0;
 }}
 
 static int {drv}_enable_streams(struct v4l2_subdev *sd,
@@ -553,14 +588,7 @@ static int {drv}_enable_streams(struct v4l2_subdev *sd,
 \tif (ret)
 \t\tgoto err_put;
 
-\tif (sensor->vcm_client && !sensor->vcm_active) {{
-\t\t{drv}_vcm_write(sensor, 0x02, 0x00, 1);
-\t\tusleep_range(1000, 1500);
-\t\tsensor->vcm_pos = 0;
-\t\tsensor->vcm_active = true;
-\t}}
-
-\tret = __v4l2_ctrl_handler_setup(sensor->sd.ctrl_handler);
+{vcm_stream_on_c}\tret = __v4l2_ctrl_handler_setup(sensor->sd.ctrl_handler);
 \tif (ret)
 \t\tgoto err_put;
 
@@ -627,6 +655,10 @@ static int {drv}_set_pad_format(struct v4l2_subdev *sd,
 \tstruct {drv} *sensor = to_{drv}(sd);
 \tconst struct {drv}_mode *mode;
 \ts64 hblank, vblank, exp_max, exp_def;
+
+\tif (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
+\t    v4l2_subdev_is_streaming(sd))
+\t\treturn -EBUSY;
 
 \tmode = v4l2_find_nearest_size({drv}_supported_modes,
 \t\t\t\t      ARRAY_SIZE({drv}_supported_modes),
@@ -790,9 +822,7 @@ static int {drv}_probe(struct i2c_client *client)
 
 \tret = {drv}_power_on(sensor->dev);
 \tif (ret) {{
-\t\tif (sensor->vcm_client)
-\t\t\ti2c_unregister_device(sensor->vcm_client);
-\t\treturn ret;
+{vcm_unreg_c.replace(chr(9), chr(9)+chr(9), 1).replace(chr(10)+chr(9), chr(10)+chr(9)+chr(9))}\t\treturn ret;
 \t}}
 
 \tret = {drv}_identify_sensor(sensor);
@@ -841,9 +871,7 @@ err_ctrl_free:
 \tv4l2_ctrl_handler_free(sensor->sd.ctrl_handler);
 err_power_off:
 \t{drv}_power_off(sensor->dev);
-\tif (sensor->vcm_client)
-\t\ti2c_unregister_device(sensor->vcm_client);
-\treturn ret;
+{vcm_unreg_c}\treturn ret;
 }}
 
 static void {drv}_remove(struct i2c_client *client)
@@ -860,9 +888,7 @@ static void {drv}_remove(struct i2c_client *client)
 \t\t{drv}_power_off(sensor->dev);
 \t\tpm_runtime_set_suspended(sensor->dev);
 \t}}
-\tif (sensor->vcm_client)
-\t\ti2c_unregister_device(sensor->vcm_client);
-}}
+{vcm_unreg_c}}}
 
 static const struct dev_pm_ops {drv}_pm_ops = {{
 \tSET_RUNTIME_PM_OPS({drv}_power_off, {drv}_power_on, NULL)
@@ -903,7 +929,7 @@ for spec in SPECS:
 # ==============================================================================
 kconfig_p = linux_dir / "drivers/media/i2c/Kconfig"
 makefile_p = linux_dir / "drivers/media/i2c/Makefile"
-subprocess.run(["git", "checkout", "--", str(kconfig_p), str(makefile_p)], cwd=linux_dir, check=True)
+subprocess.run(["git", "checkout", "motox4-cpufreq", "--", str(kconfig_p), str(makefile_p)], cwd=linux_dir, check=True)
 
 kc = kconfig_p.read_text()
 anchor_kc = "config VIDEO_S5KJN1"
@@ -944,7 +970,7 @@ subprocess.run(
     cwd=linux_dir, check=True,
 )
 diff_i2c = subprocess.run(
-    ["git", "diff", "drivers/media/i2c/Kconfig", "drivers/media/i2c/Makefile",
+    ["git", "diff", "motox4-cpufreq", "--", "drivers/media/i2c/Kconfig", "drivers/media/i2c/Makefile",
      "drivers/media/i2c/s5k2l7.c", "drivers/media/i2c/s5k4h8.c", "drivers/media/i2c/s5k3p8sp.c"],
     cwd=linux_dir, capture_output=True, text=True, check=True,
 ).stdout
@@ -966,13 +992,25 @@ print("Wrote patch 0010 (s5k2l7, s5k4h8, s5k3p8sp drivers)")
 # 3. Update sdm630-motorola-payton.dtsi with CCI, CAMSS, regulators, & pinctrl
 # ==============================================================================
 dtsi = linux_dir / "arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi"
-before_cam_dtsi = dtsi.read_text()
-
-# Ensure clean idempotency if re-run: start from current non-camera dtsi
-if "cam_rear0_vana:" in before_cam_dtsi:
-    subprocess.run(["python3", str(win_root / "scripts/41-enable-wcn3990-bluetooth.py")], check=True)
-    before_cam_dtsi = dtsi.read_text()
-
+# Start cleanly from motox4-cpufreq + 0004 (Venus) + 0008 (Bluetooth) without
+# ever invoking 41-enable-wcn3990-bluetooth.py (which would repack an intermediate
+# camera-less boot.img).
+base_dtsi_tmp = Path("/tmp/payton_before_cam.dtsi")
+base_dtsi_tmp.write_text(
+    subprocess.run(
+        ["git", "show", "motox4-cpufreq:arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi"],
+        cwd=linux_dir, capture_output=True, text=True, check=True,
+    ).stdout
+)
+for pre_patch in [
+    patches_dir / "0004-arm64-dts-qcom-payton-enable-venus.patch",
+    patches_dir / "0008-arm64-dts-qcom-payton-enable-bluetooth.patch",
+]:
+    subprocess.run(
+        ["patch", "-s", "-p1", str(base_dtsi_tmp)],
+        input=pre_patch.read_bytes(), check=True,
+    )
+before_cam_dtsi = base_dtsi_tmp.read_text()
 txt = before_cam_dtsi
 
 # Add qcom,mmcc-sdm660.h include
@@ -1093,7 +1131,6 @@ l2b_repl = l2b_target + """
 \t\t\tregulator-min-microvolt = <2800000>;
 \t\t\tregulator-max-microvolt = <2800000>;
 \t\t\tregulator-allow-set-load;
-\t\t\tregulator-system-load = <100000>;
 \t\t};"""
 assert l2b_target in txt
 txt = txt.replace(l2b_target, l2b_repl, 1)
@@ -1370,7 +1407,7 @@ print("Wrote patch 0009 (sdm630-motorola-payton camera DT)")
 # ==============================================================================
 subprocess.run(
     [
-        "git", "checkout", "HEAD", "--",
+        "git", "checkout", "motox4-cpufreq", "--",
         "drivers/media/platform/qcom/camss/camss.c",
         "drivers/media/platform/qcom/camss/camss-csiphy.c",
     ],
@@ -1419,8 +1456,8 @@ new_parent_ops = """static int vfe_parent_dev_ops_get(struct camss *camss, int i
 {
 \tint ret = -EINVAL;
 
-\t/* On pre-Titan SoCs with ISPIF (4 CSIDs, 2 VFEs), CSID is decoupled from VFE */
-\tif (camss->ispif)
+\t/* ISPIF SoCs with more CSIDs than VFEs (e.g. SDM630/660 CSID2..3) */
+\tif (camss->ispif && id >= camss->res->vfe_num)
 \t\treturn 0;
 
 \tif (id < camss->res->vfe_num) {
@@ -1434,7 +1471,7 @@ new_parent_ops = """static int vfe_parent_dev_ops_get(struct camss *camss, int i
 
 static int vfe_parent_dev_ops_put(struct camss *camss, int id)
 {
-\tif (camss->ispif)
+\tif (camss->ispif && id >= camss->res->vfe_num)
 \t\treturn 0;
 
 \tif (id < camss->res->vfe_num) {
@@ -1474,24 +1511,6 @@ new_csiphy_rate = """\t\t.clock_rate = { { 0 },
 \t\t\t\t{ 0 } },"""
 assert ct.count(old_csiphy_rate) == 3
 ct = ct.replace(old_csiphy_rate, new_csiphy_rate)
-
-old_lane_loop = """\tfor (i = 0; i < lncfg->num_data; i++) {
-\t\tlncfg->data[i].pos = mipi_csi2->data_lanes[i];
-\t\tlncfg->data[i].pol = mipi_csi2->lane_polarities[i + 1];
-\t}"""
-new_lane_loop = """\tfor (i = 0; i < lncfg->num_data; i++) {
-\t\tu32 pos = mipi_csi2->data_lanes[i];
-
-\t\t/* Gen1 3PH CSIPHY uses 0-based data lanes 0..3 (l = pos * 2, clk = 7) */
-\t\tif (of_device_is_compatible(dev->of_node, "qcom,sdm660-camss") &&
-\t\t    mipi_csi2->clock_lane == 0 && pos >= 1)
-\t\t\tpos -= 1;
-
-\t\tlncfg->data[i].pos = pos;
-\t\tlncfg->data[i].pol = mipi_csi2->lane_polarities[i + 1];
-\t}"""
-assert old_lane_loop in ct
-ct = ct.replace(old_lane_loop, new_lane_loop, 1)
 camss_c.write_text(ct)
 
 csiphy_c = linux_dir / "drivers/media/platform/qcom/camss/camss-csiphy.c"
@@ -1512,7 +1531,7 @@ csiphy_c.write_text(pt)
 
 diff_camss = subprocess.run(
     [
-        "git", "diff", "HEAD", "--",
+        "git", "diff", "motox4-cpufreq", "--",
         "drivers/media/platform/qcom/camss/camss.c",
         "drivers/media/platform/qcom/camss/camss-csiphy.c",
     ],
@@ -1520,9 +1539,9 @@ diff_camss = subprocess.run(
 ).stdout
 (patches_dir / "0011-media-qcom-camss-fix-sdm660-ispif-csiphy-clkmux-and-csid.patch").write_text(
     """From: Mainline Moto X4 Port <motox4@mainline.local>
-Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks/lanes, and CSID2/3
+Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks, and CSID2/3
 
-Fix six bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
+Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 1. Allocate camss->ispif in camss_probe() for CAMSS_660 so ISPIF is probed,
    registered, and routes CSID0..3 to VFE0..1.
 2. Map csiphy->base_clk_mux for CAMSS_660 in msm_csiphy_subdev_init() so
@@ -1530,9 +1549,9 @@ Fix six bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 3. Populate csiphy_res_660[].clock_rate[4] (164.57..384 MHz) for csi0..2_phy
    so csiphy_clk_src does not remain stuck at 19.2 MHz XO.
 4. Preserve csiphy->timer_clk_rate when setting non-timer CSIPHY clocks.
-5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put when camss->ispif is present,
-   fixing -EINVAL on CSID2 and CSID3 (4 CSIDs vs 2 VFEs), and guard NULL genpd.
-6. Normalize 1-based D-PHY data-lanes to 0-based 0..3 on Gen1 3PH CSIPHY.
+5. Skip 1:1 CSID->VFE vfe_parent_dev_ops_get/put when camss->ispif is present
+   and id >= vfe_num, fixing -EINVAL on CSID2 and CSID3 (4 CSIDs vs 2 VFEs)
+   without altering VFE0/1 power ordering on CSID0/1, and guard NULL genpd.
 ---
 """ + diff_camss
 )

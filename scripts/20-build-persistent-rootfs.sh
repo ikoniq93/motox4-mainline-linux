@@ -16,7 +16,12 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[1/6] Extracting clean Alpine 3.21.3 aarch64 rootfs..."
-rm -rf "$PROOT"
+cleanup
+if findmnt -R "$PROOT" >/dev/null 2>&1; then
+    echo "ABORT: Active mounts remain under $PROOT; refusing rm -rf!" >&2
+    exit 1
+fi
+rm -rf --one-file-system "$PROOT"
 mkdir -p "$PROOT"
 tar -xzf "$TARBALL" -C "$PROOT"
 
@@ -38,7 +43,9 @@ apk add --no-cache \
     i2c-tools evtest usbutils chrony tzdata
 
 echo "root:motox4" | chpasswd
-ssh-keygen -A
+# Host keys are intentionally NOT baked into the shared tarball; OpenRC sshd
+# generates unique per-device host keys automatically on first boot.
+rm -f /etc/ssh/ssh_host_*
 
 sed -i "s/^#*PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config
 sed -i "s/^#*PasswordAuthentication.*/PasswordAuthentication yes/" /etc/ssh/sshd_config

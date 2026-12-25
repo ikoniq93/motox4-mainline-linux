@@ -114,24 +114,33 @@ if (-not $ok -and $stillFastboot) {
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $imgPath = "c:\Users\edward\Documents\Antigravity\Linux Port to MotoX4\build\motox4-linux7.3-persistent-boot.img"
 $imgLen = (Get-Item $imgPath).Length
+if ($imgLen -lt 8388608 -or $imgLen -gt 30720000) {
+    throw "Refusing to flash boot.img of invalid size $imgLen bytes (must be <= 30,720,000 bytes)."
+}
 $localHash = (Get-FileHash -Algorithm SHA256 $imgPath).Hash.ToLower()
 Write-Host "Local boot.img ($imgLen bytes) SHA256: $localHash"
 
-Write-Host "1. Waiting for LineageOS 22 ADB on Slot B..."
+Write-Host "1. Waiting for LineageOS 22.1 ADB on Slot B..."
 adb wait-for-device
+if ($LASTEXITCODE -ne 0) { throw "adb wait-for-device failed ($LASTEXITCODE)" }
 Start-Sleep -Seconds 4
 adb root
+if ($LASTEXITCODE -ne 0) { throw "adb root failed ($LASTEXITCODE)" }
 adb wait-for-device
 Start-Sleep -Seconds 2
 
-Write-Host "2. Pushing and flashing fixed camera boot.img to boot_a..."
+Write-Host "2. Pushing and flashing persistent boot.img to boot_a..."
 adb push $imgPath /data/local/tmp/boot_a_new.img
-adb shell "dd if=/data/local/tmp/boot_a_new.img of=/dev/block/bootdevice/by-name/boot_a bs=4096 conv=fsync && rm -f /data/local/tmp/boot_a_new.img && bootctl set-active-boot-slot 0 && sync"
+if ($LASTEXITCODE -ne 0) { throw "adb push failed ($LASTEXITCODE)" }
+adb shell "dd if=/data/local/tmp/boot_a_new.img of=/dev/block/bootdevice/by-name/boot_a bs=4096 conv=fsync && rm -f /data/local/tmp/boot_a_new.img && sync"
+if ($LASTEXITCODE -ne 0) { throw "dd to boot_a failed ($LASTEXITCODE)" }
 $partHash = (adb shell "head -c $imgLen /dev/block/bootdevice/by-name/boot_a | sha256sum" | ForEach-Object { ($_ -split '\s+')[0] }).Trim().ToLower()
 Write-Host "On-flash boot_a SHA256: $partHash"
 if ($partHash -ne $localHash) {
-    throw "Partition SHA256 mismatch! Expected $localHash, got $partHash"
+    throw "Partition SHA256 mismatch! Expected $localHash, got $partHash (leaving Slot B active for safety)"
 }
 
-Write-Host "3. Verified SHA256! Rebooting into Mainline Linux 7.3.6-sdm660+ #11 on Slot A..."
+Write-Host "3. Verified SHA256! Activating Slot A and rebooting into Mainline Linux..."
+adb shell "bootctl set-active-boot-slot 0 && sync"
+if ($LASTEXITCODE -ne 0) { throw "bootctl set-active-boot-slot 0 failed ($LASTEXITCODE)" }
 adb reboot

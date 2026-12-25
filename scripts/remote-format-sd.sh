@@ -10,9 +10,17 @@ if [ -b /dev/mmcblk2boot0 ]; then
     echo "ABORT: /dev/mmcblk2boot0 exists (internal eMMC)!"
     exit 1
 fi
+if grep -q '^/dev/mmcblk2' /proc/mounts; then
+    echo "ABORT: /dev/mmcblk2 is currently mounted (refusing to format active rootfs)!" >&2
+    grep '^/dev/mmcblk2' /proc/mounts >&2
+    exit 1
+fi
+if [ "${1:-}" != "--yes-wipe-sdcard" ]; then
+    echo "ABORT: Pass --yes-wipe-sdcard to confirm destructive microSD repartitioning." >&2
+    exit 1
+fi
 
-echo "[1/3] Unmounting and wiping partition table on /dev/mmcblk2 ($DEV_TYPE, $(cat /sys/block/mmcblk2/device/name))..."
-umount /dev/mmcblk2* 2>/dev/null || true
+echo "[1/3] Wiping partition table on /dev/mmcblk2 ($DEV_TYPE, $(cat /sys/block/mmcblk2/device/name))..."
 dd if=/dev/zero of=/dev/mmcblk2 bs=1M count=4 conv=fsync
 
 echo "[2/3] Creating single 58.9 GiB Linux partition (/dev/mmcblk2p1)..."
