@@ -26,7 +26,7 @@ install -m 0755 "$WS/scripts/initramfs-init.sh" "$ROOT_NEW/init"
 # syncs modules to microSD if and only if any .ko* or builtin metadata changed.
 (
     cd "$ROOT_NEW/lib/modules/$KREL"
-    find . -maxdepth 6 -type f ! -name '.boot-modules.sha256' | LC_ALL=C sort | xargs sha256sum > .boot-modules.sha256
+    find . -type f ! -name '.boot-modules.sha256' | LC_ALL=C sort | xargs sha256sum > .boot-modules.sha256
 )
 
 (
