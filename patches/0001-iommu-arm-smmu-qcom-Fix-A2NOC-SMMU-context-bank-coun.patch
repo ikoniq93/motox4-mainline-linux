@@ -1,5 +1,8 @@
+From 503e633acb0f9d10f42ff7a814887d7794edf273 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] iommu/arm-smmu-qcom: Fix A2NOC SMMU context bank count on SDM630
+Date: Sat, 26 Dec 2026 08:05:09 -0600
+Subject: [PATCH 1/9] iommu/arm-smmu-qcom: Fix A2NOC SMMU context bank count on
+ SDM630
 
 On actual Qualcomm SDM630 silicon (tested on Motorola Moto X4 / payton),
 the A2NOC SMMU (16c0000.iommu, compatible "qcom,sdm630-smmu-v2") reports
@@ -27,7 +30,7 @@ Fixes: d54a1f47638e ("iommu/arm-smmu-qcom: Add sdm630-smmu-v2 compatible")
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
-index 6582ef411..b3487227d 100644
+index 6582ef411fb6..b3487227db2d 100644
 --- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
 +++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
 @@ -470,7 +470,8 @@ static int qcom_smmu_cfg_probe(struct arm_smmu_device *smmu)
@@ -41,4 +44,5 @@ index 6582ef411..b3487227d 100644
  		else if (smmu->num_context_banks == 14) /* SDM630 / SDM660 LPASS SMMU */
  			smmu->num_context_banks = 13;
 -- 
-2.47.1
+2.53.0
+

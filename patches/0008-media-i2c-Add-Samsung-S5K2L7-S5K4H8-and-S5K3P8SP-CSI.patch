@@ -1,8 +1,8 @@
-From 930e8f9bd4d37ad2ba5c3e996cbb312f0cd5145f Mon Sep 17 00:00:00 2001
+From 647e2e2ebf2a88b0e3c12f9d9616ffc9673e4c76 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 20:53:58 -0600
-Subject: [PATCH] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP CSI-2
- sensor drivers
+Date: Sat, 26 Dec 2026 08:05:11 -0600
+Subject: [PATCH 8/9] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP
+ CSI-2 sensor drivers
 
 Add V4L2 subdev drivers using V4L2_CCI_I2C for the three Samsung ISOCELL
 MIPI CSI-2 RAW10 camera sensors used on the Motorola Moto X4 (payton):

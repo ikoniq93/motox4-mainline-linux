@@ -1,5 +1,8 @@
+From 9643d2805eec8c0efe50f7df5ac34e633dfcaae9 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: Enable CAMSS, CCI, and 3 cameras
+Date: Sat, 26 Dec 2026 08:05:11 -0600
+Subject: [PATCH 7/9] arm64: dts: qcom: sdm630-motorola-payton: Enable CAMSS,
+ CCI, and 3 cameras
 
 Enable Qualcomm CCI I2C buses, CAMSS CSI-2/VFE ISP pipeline, PM660/PM660L
 and GPIO-switched camera LDOs, 24 MHz MCLK0/1/3 pinctrl, and all three
@@ -10,8 +13,11 @@ Samsung ISOCELL camera sensors on Motorola Moto X4 (payton):
 
 Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
+ .../boot/dts/qcom/sdm630-motorola-payton.dtsi | 310 +++++++++++++++++-
+ 1 file changed, 302 insertions(+), 8 deletions(-)
+
 diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
-index 703314e..dc9cd7b 100644
+index a18a894199f5..e5ee983767e9 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
 @@ -6,6 +6,7 @@
@@ -22,11 +28,10 @@ index 703314e..dc9cd7b 100644
  #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
  #include "sdm630.dtsi"
  #include "pm660.dtsi"
-@@ -131,6 +132,64 @@
- 		regulator-always-on;
+@@ -132,13 +133,71 @@ vph_pwr: regulator-vph-pwr {
  		regulator-boot-on;
  	};
-+
+ 
 +	cam_rear0_vana: cam-rear0-vana-regulator {
 +		compatible = "regulator-fixed";
 +		regulator-name = "cam_rear0_vana";
@@ -84,10 +89,37 @@ index 703314e..dc9cd7b 100644
 +		pinctrl-names = "default";
 +		pinctrl-0 = <&cam2_vdig_default>;
 +	};
- };
++
+ 	wcn3990-pmu {
+ 		compatible = "qcom,wcn3990-pmu";
  
- &adreno_gpu {
-@@ -213,6 +272,27 @@
+-		vddio-supply = <&vreg_l13a_1p8>;
+-		vddxo-supply = <&vreg_l9a_1p8>;
+-		vddrf-supply = <&vreg_l6a_1p3>;
+-		vddch0-supply = <&vreg_l19a_3p3>;
++		vddio-supply = <&vreg_pmu_io>;
++		vddxo-supply = <&vreg_pmu_xo>;
++		vddrf-supply = <&vreg_pmu_rf>;
++		vddch0-supply = <&vreg_pmu_ch0>;
+ 
+ 		regulators {
+ 			vreg_pmu_io: ldo0 {
+@@ -182,10 +241,10 @@ &blsp2_uart1 {
+ 	bluetooth {
+ 		compatible = "qcom,wcn3990-bt";
+ 
+-		vddio-supply = <&vreg_pmu_io>;
+-		vddxo-supply = <&vreg_pmu_xo>;
+-		vddrf-supply = <&vreg_pmu_rf>;
+-		vddch0-supply = <&vreg_pmu_ch0>;
++		vddio-supply = <&vreg_l13a_1p8>;
++		vddxo-supply = <&vreg_l9a_1p8>;
++		vddrf-supply = <&vreg_l6a_1p3>;
++		vddch0-supply = <&vreg_l19a_3p3>;
+ 		max-speed = <3200000>;
+ 	};
+ };
+@@ -240,6 +299,27 @@ &pm660_rradc {
  };
  
  &pm660l_gpios {
@@ -115,7 +147,7 @@ index 703314e..dc9cd7b 100644
  	vol_up_default: vol-up-default-state {
  		pins = "gpio7";
  		function = PMIC_GPIO_FUNC_NORMAL;
-@@ -283,6 +363,12 @@
+@@ -310,6 +390,12 @@ vreg_l2b_2p95: l2 {
  			regulator-allow-set-load;
  		};
  
@@ -128,7 +160,7 @@ index 703314e..dc9cd7b 100644
  		vreg_l4b_2p95: l4 {
  			regulator-min-microvolt = <1700000>;
  			regulator-max-microvolt = <2950000>;
-@@ -310,6 +396,8 @@
+@@ -337,6 +423,8 @@ regulators-1 {
  		compatible = "qcom,rpm-pm660-regulators";
  
  		vdd_s4-supply = <&vph_pwr>;
@@ -137,7 +169,7 @@ index 703314e..dc9cd7b 100644
  		vdd_l8_l9_l10_l11_l12_l13_l14-supply = <&vreg_s4a_2p04>;
  
  		vreg_l1a_1p225: l1 {
-@@ -322,6 +410,12 @@
+@@ -349,6 +437,12 @@ vreg_s4a_2p04: s4 {
  			regulator-max-microvolt = <2040000>;
  		};
  
@@ -150,7 +182,7 @@ index 703314e..dc9cd7b 100644
  		vreg_l5a_0p848: l5 {
  			regulator-min-microvolt = <848000>;
  			regulator-max-microvolt = <848000>;
-@@ -396,6 +490,62 @@
+@@ -423,6 +517,62 @@ &tlmm {
  	/* blsp_spi1 */
  	gpio-reserved-ranges = <0 4>;
  
@@ -213,7 +245,7 @@ index 703314e..dc9cd7b 100644
  	panel_reset_active: panel-reset-active-state {
  		pins = "gpio53";
  		function = "gpio";
-@@ -444,3 +594,147 @@
+@@ -471,3 +621,147 @@ &venus {
  	firmware-name = "qcom/sdm630/motorola/payton/venus.mbn";
  	status = "okay";
  };
@@ -361,3 +393,6 @@ index 703314e..dc9cd7b 100644
 +		};
 +	};
 +};
+-- 
+2.53.0
+

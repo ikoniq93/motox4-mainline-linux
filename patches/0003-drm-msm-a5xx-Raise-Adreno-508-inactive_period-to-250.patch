@@ -1,5 +1,7 @@
+From aa08f0d111d847f795a47eea5cd15aa50f59bb67 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] drm/msm/a5xx: Raise Adreno 508 inactive_period to 250 ms
+Date: Sat, 26 Dec 2026 08:05:10 -0600
+Subject: [PATCH 3/9] drm/msm/a5xx: Raise Adreno 508 inactive_period to 250 ms
 
 Raise the Adreno 508 (A508) GPU idle suspend timeout from 80 ms to 250 ms
 to prevent premature GX/CP power-collapse transitions between interactive
@@ -7,8 +9,11 @@ Wayland compositor frames on SDM630.
 
 Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
+ drivers/gpu/drm/msm/adreno/a5xx_catalog.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 diff --git a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c b/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
-index e06e45591..af332be89 100644
+index e06e45591989..af332be89f0a 100644
 --- a/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
 +++ b/drivers/gpu/drm/msm/adreno/a5xx_catalog.c
 @@ -50,7 +50,7 @@ static const struct adreno_info a5xx_gpus[] = {
@@ -20,3 +25,6 @@ index e06e45591..af332be89 100644
  		.cpu_latency_us = 424,
  		.quirks = ADRENO_QUIRK_LMLOADKILL_DISABLE,
  		.funcs = &a5xx_gpu_funcs,
+-- 
+2.53.0
+

@@ -1,8 +1,8 @@
-From 5aacba409768cc1978e53ea1f12a179ad59596e6 Mon Sep 17 00:00:00 2001
+From f3341338b48152c56e5d48dde2efc74cd0394652 Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 20:54:38 -0600
-Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks,
- and CSID2/3
+Date: Sat, 26 Dec 2026 08:05:12 -0600
+Subject: [PATCH 9/9] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY
+ clocks, and CSID2/3
 
 Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
 1. Allocate camss->ispif in camss_probe() for CAMSS_660 so ISPIF is probed,

@@ -1,5 +1,8 @@
+From 1063d41c3b6997169d10901ed31da82e680d141f Mon Sep 17 00:00:00 2001
 From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
-Subject: [PATCH] media: venus: fix HFI 3xx static enc buffers, m2m double-submit, NULL EOS drain, CP IOVA, and H.264 8x8
+Date: Sat, 26 Dec 2026 08:05:10 -0600
+Subject: [PATCH 5/9] media: venus: fix HFI 3xx static enc buffers, m2m
+ double-submit, NULL EOS drain, CP IOVA, and H.264 8x8
 
 Fix upstream bugs in qcom-venus uncovered on SDM630 (Motorola Moto X4,
 Venus 4.4 / VIDEO.VE.4.4-00060, HFI_VERSION_3XX):
@@ -32,8 +35,16 @@ Venus 4.4 / VIDEO.VE.4.4-00060, HFI_VERSION_3XX):
 
 Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
 ---
+ drivers/media/platform/qcom/venus/core.c      |  3 +
+ drivers/media/platform/qcom/venus/helpers.c   |  9 +++
+ drivers/media/platform/qcom/venus/hfi_cmds.c  | 16 ++--
+ drivers/media/platform/qcom/venus/vdec.c      | 21 ++++-
+ drivers/media/platform/qcom/venus/venc.c      | 80 +++++++++++++++++--
+ .../media/platform/qcom/venus/venc_ctrls.c    |  4 +-
+ 6 files changed, 114 insertions(+), 19 deletions(-)
+
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
-index 2a0ab553c..da1e8c8a2 100644
+index ad10d9746d1d..f7716ad6eac1 100644
 --- a/drivers/media/platform/qcom/venus/core.c
 +++ b/drivers/media/platform/qcom/venus/core.c
 @@ -473,6 +473,9 @@ static int venus_probe(struct platform_device *pdev)
@@ -47,7 +58,7 @@ index 2a0ab553c..da1e8c8a2 100644
  	if (ret)
  		goto err_core_put;
 diff --git a/drivers/media/platform/qcom/venus/helpers.c b/drivers/media/platform/qcom/venus/helpers.c
-index 59eee3dd9..e58ed2085 100644
+index 59eee3dd9e06..e58ed2085b88 100644
 --- a/drivers/media/platform/qcom/venus/helpers.c
 +++ b/drivers/media/platform/qcom/venus/helpers.c
 @@ -547,6 +547,15 @@ static bool is_dynamic_bufmode(struct venus_inst *inst)
@@ -67,7 +78,7 @@ index 59eee3dd9..e58ed2085 100644
  	if (!caps)
  		return false;
 diff --git a/drivers/media/platform/qcom/venus/hfi_cmds.c b/drivers/media/platform/qcom/venus/hfi_cmds.c
-index 3ae063094..a4dcf7474 100644
+index 3ae063094e3e..a4dcf74746a4 100644
 --- a/drivers/media/platform/qcom/venus/hfi_cmds.c
 +++ b/drivers/media/platform/qcom/venus/hfi_cmds.c
 @@ -1064,6 +1064,7 @@ static int pkt_session_set_property_1x(struct hfi_session_set_property_pkt *pkt,
@@ -108,7 +119,7 @@ index 3ae063094..a4dcf7474 100644
  		struct hfi_quantization_range_v2 *in = pdata, *range = prop_data;
  		u32 min_qp, max_qp;
 diff --git a/drivers/media/platform/qcom/venus/vdec.c b/drivers/media/platform/qcom/venus/vdec.c
-index 6a43ea191..1ee22f997 100644
+index 6a43ea191da1..1ee22f9978f7 100644
 --- a/drivers/media/platform/qcom/venus/vdec.c
 +++ b/drivers/media/platform/qcom/venus/vdec.c
 @@ -574,7 +574,8 @@ vdec_decoder_cmd(struct file *file, void *fh, struct v4l2_decoder_cmd *cmd)
@@ -154,7 +165,7 @@ index 6a43ea191..1ee22f997 100644
  		venus_helper_change_dpb_owner(inst, vbuf, type, buf_type, tag);
  		return;
 diff --git a/drivers/media/platform/qcom/venus/venc.c b/drivers/media/platform/qcom/venus/venc.c
-index 79acf7c1e..de89cefaf 100644
+index 79acf7c1ec9a..de89cefaf8e5 100644
 --- a/drivers/media/platform/qcom/venus/venc.c
 +++ b/drivers/media/platform/qcom/venus/venc.c
 @@ -548,7 +548,10 @@ venc_encoder_cmd(struct file *file, void *fh, struct v4l2_encoder_cmd *cmd)
@@ -309,7 +320,7 @@ index 79acf7c1e..de89cefaf 100644
  };
  
 diff --git a/drivers/media/platform/qcom/venus/venc_ctrls.c b/drivers/media/platform/qcom/venus/venc_ctrls.c
-index 4d36c44f9..66e4329ca 100644
+index 4d36c44f9d44..66e4329ca60c 100644
 --- a/drivers/media/platform/qcom/venus/venc_ctrls.c
 +++ b/drivers/media/platform/qcom/venus/venc_ctrls.c
 @@ -476,7 +476,7 @@ int venc_ctrl_init(struct venus_inst *inst)
@@ -330,3 +341,6 @@ index 4d36c44f9..66e4329ca 100644
  
  	v4l2_ctrl_new_std_menu(&inst->ctrl_handler, &venc_ctrl_ops,
  		V4L2_CID_MPEG_VIDEO_H264_LOOP_FILTER_MODE,
+-- 
+2.53.0
+
