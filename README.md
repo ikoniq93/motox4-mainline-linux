@@ -2,7 +2,7 @@
 
 Mainline Linux kernel (`7.3` / `7.4`, `sdm660-mainline/linux`) bring-up, upstream driver fixes, and Alpine Linux + Phosh mobile userspace tooling for the **Motorola Moto X4** (`payton`, Qualcomm Snapdragon 630 `SDM630`, `XT1900-1` 4 GB RAM / 64 GB eMMC Android One variant).
 
-See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, memory map, SMMU context-bank table, benchmarks, and root-cause write-ups.
+See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, memory map, SMMU context-bank table, benchmarks, root-cause write-ups, [known gaps / future roadmap (§9)](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap), and the [complete active firmware & microcode version inventory (§10)](HARDWARE_REPORT.md#10-complete-active-firmware--microcode-inventory).
 
 ---
 

@@ -281,3 +281,46 @@ These four subsystems already have mature mainline Linux kernel drivers and requ
 
 #### 9.10 Userspace Maintenance Note: Mesa `libgallium` Binary Patch Persistence
 * Currently, `/usr/lib/libgallium-24.2.8.so` on the persistent Alpine `3.21` rootfs carries the binary patch from `scripts/39-patch-mesa-fd5-a508.py` (preventing Freedreno `fd5` from overwriting Adreno 508's `hbb = 1` and `DBG_ECO_CNTL` bits). Running `apk upgrade` when a new `mesa` package revision is published will overwrite `/usr/lib/libgallium-*.so` until the fix is upstreamed into Mesa source (or `scripts/39-patch-mesa-fd5-a508.py` is re-run against the upgraded `.so`).
+
+---
+
+## 10. Complete Active Firmware & Microcode Inventory
+
+Extracted directly from the active Slot `_a` non-HLOS partitions, `/lib/firmware/` blobs (`SHA-256` prefix verified), `fsg_b` release metadata, QMI `DMS`, kernel `dmesg`, and `sysfs` on `motorola-payton` (`XT1900-1`, `SDM630` rev `1.0`, `soc_id = 318`).
+
+### 10.1 Boot Chain & Secure World Firmware (Active Slot `_a` eMMC Partitions)
+All boot-chain partitions originate from Motorola's August 2020 `payton_fi` factory package (`MBM-3.0-payton_fi-*-200820`):
+
+| Partition | Component / Role | Qualcomm Image Version (`QC_IMAGE_VERSION_STRING`) | Motorola / OEM Build Tag | Build Date / Timestamp |
+| :--- | :--- | :--- | :--- | :--- |
+| `xbl_a` | Extensible Bootloader (EL3 SBL / DDR training) | `BOOT.XF.1.4-00262-S660LZB-1` (+ embedded `TZ.BF.4.0.7-00165`) | `MBM-3.0-payton_fi-b24b3b6a2-200820` (`ilclbld156 hudsoncm`) | **`2020-08-20 10:34`** |
+| `abl_a` | Android Bootloader (UEFI `LinuxLoader.efi`) | — | `MBM-3.0-payton_fi-eca8056931-200820` | **`2020-08-20`** (`200820`) |
+| `tz_a` | TrustZone Secure Monitor / QSEE (`v0x1001000`, PSCI `v1.0`) | `TZ.BF.4.0.7-00194` (`VARIANT=KAJAANAAA`) | `MBM-3.0-payton_fi-68ee948c3-200820` | **`2020-06-19 10:02:22`** (QSEE) / **`2020-08-20`** (MBM) |
+| `hyp_a` | QHEE EL2 Stage-2 SMMU Hypervisor | `TZ.BF.4.0.7-00194` (`VARIANT=KAJAANAAA`) | `MBM-3.0-payton_fi-68ee948c3-200820` | **`2020-06-19`** (QHEE) / **`2020-08-20`** (MBM) |
+| `rpm_a` | Resource Power Manager (Cortex-M3 power/clock arbiter) | `RPM.BF.1.8-00067` (`VARIANT=AAAAANAZR`) | `MBM-3.0-payton_fi-f97e5eb-200820` (`ilclbld156`) | **`2020-08-20`** (`Aug 20 2020`) |
+| `pmic_a` | PM660 / PM660L SPMI PSI Firmware | — | `MBM-3.0-payton_fi-b24b3b6a2-200820` | **`2020-08-20`** (`200820`) |
+| `devcfg_a`, `keymaster_a`, `cmnlib_a`, `cmnlib64_a`, `storsec_a` | TZ Device Config, Keymaster TA, Common Libraries & Storage Sec | (`TZ.BF.4.0.7` companion images) | `MBM-3.0-payton_fi-68ee948c3-200820` | **`2020-08-20`** (`200820`) |
+
+### 10.2 Mainline Linux Loaded Subsystem Firmware (`/lib/firmware/` & `fsg_b`)
+
+| Subsystem | Active Firmware Path(s) & Size (`SHA-256` Prefix) | Firmware / Microcode Version & Variant | Build Date / Timestamp |
+| :--- | :--- | :--- | :--- |
+| **Modem Boot Auth (`MBA`)** | `/lib/firmware/qcom/sdm630/motorola/payton/mba.mbn` (`238,256` B, `1275ca533641`) | `MPSS.AT.2.3.c8.6-00065-SDM660_GEN_PACK-1` | **`2020-02-24 02:08:10`** (`20200224_020810`) |
+| **Hexagon Baseband (`MPSS` / `4G LTE` / `GNSS`)** | `/lib/firmware/qcom/sdm630/motorola/payton/modem.mbn` (`56,647,904` B, `a9fd422377d3`) + `modemr.jsn` / `modemuw.jsn` | **QC:** `MPSS.AT.2.3.c8.6-00065-SDM660_GEN_PACK-1` (`sdm660.gen.prodQ`)<br>**Motorola SW (QMI DMS):** `M660_7048.65.01.101R` (`ilclbld116/hudsonmd/5208b02`) | **`2020-02-24 02:08:10`** (pack tag) / **`2020-02-24 10:00:00`** (QMI DMS header) |
+| **Modem EFS Golden Bundle (`FSG`)** | `fsg_b:/payton_na.img.gz` (`91,193` B -> `100,136` B) & `0.img.gz` (`4,423` B -> `9,000` B) staged in `/run/rmtfs-ram/` | `FSG-660-01.102` (`mcfg_ver: 01.102`, `product: m660`, `flavor: customer`, `ilclbld117`) | **`2019-07-03 11:46:49 CDT`** |
+| **Hexagon Audio/Sensor DSP (`ADSP`)** | `/lib/firmware/qcom/sdm630/motorola/payton/adsp.mbn` (`11,875,948` B, `7c566964b603`) + `adspr.jsn` / `adsps.jsn` / `adspua.jsn` | `ADSP.VT.4.0-00352-SDM660-2` (`660.adsp.prodQ`, `ilclbld156`) | **`2018-09-03 02:59:30`** (`20180903_025930`) |
+| **WCN3990 Wi-Fi Modem DSP (`tqftpserv`)** | `/lib/firmware/qcom/sdm630/motorola/payton/wlanmdsp.mbn` (`3,716,676` B, `6fcea2ea2f49`) | `WLAN.HL.1.0.1.c2-00498-QCAHLSWMTPLZ-1.256948.1.276767.1` (`QCAHLAWPDLQ`, QMI `fw_version 0x101b81f2`, `ath10k` API `5`, `htt-ver 3.56`, `wmi-op 4`, `crc32 b3d4b790`) | **`2020-04-23 22:30`** |
+| **WCN3990 Wi-Fi Board & Feature Desc (`ath10k_snoc`)** | `/lib/firmware/ath10k/WCN3990/hw1.0/board.bin` (`19,152` B, `0f3b866ca613`) + `firmware-5.bin` (`60` B, `fef6539e0127`) | WCN3990 `hw1.0` (`chip_id 0x140`, `soc_id 0x40640000`, `board_id 0xff`), `ath10k-fw` API 5 feature wrapper (`wowlan`, `mgmt-tx-by-reference`, `non-bmi`) | Packaged from stock `bdwlan.bin` (2020 factory image) |
+| **WCN3990 Bluetooth 5.0 (`hci_qca` / `btqca`)** | `/lib/firmware/qca/crbtfw21.tlv` (`120,032` B, `ac8275dec17a`) + `/lib/firmware/qca/crnv21.bin` (`4,497` B, `03f641afe66e`) | `BTFM.CHE.2.1.1.c2-00171-QCACHROMZ-1.257614.1` (SoC `0x40020140`, ROM `0x0201`, Controller `0x01400201`, Patch `0x01`, AOSP ext `v0.96`) | **`2020-02-12 05:10:40`** (`Feb 12 2020 05:10:40`) |
+| **Venus 4.4 Video Codec (`qcom-venus`)** | `/lib/firmware/qcom/sdm630/motorola/payton/venus.mbn` (`965,916` B, `5541aa0ae934`; symlinked at `qcom/venus-4.4/venus.{mbn,mdt}`) | `VIDEO.VE.4.4-00060` (`VARIANT=PROD`, `OEM=CRM`, `HFI_VERSION_3XX`) | **`2019-05-01 00:23:24`** (`May  1 2019 00:23:24`) |
+| **Adreno 508 GPU ZAP Shader (`msm`)** | `/lib/firmware/qcom/sdm630/motorola/payton/a508_zap.mbn` (`17,492` B, `6f1d73072e47`) | Motorola-signed Adreno 508 (`rev 0x05000800`, speedbin `0x92`) TZ shader (`Motorola Attestation CA 685-10`) | Cert notBefore **`2017-03-20`** (shipped in `2020-08-20` vendor image) |
+| **Adreno A5xx CP Microcode (`msm`)** | `/lib/firmware/qcom/a530_pfp.fw` (`17,108` B, `2a51c25b1f72`) & `/lib/firmware/qcom/a530_pm4.fw` (`19,652` B, `a02c9be11787`) | **PFP:** `0x005ff11a` (`v1.26`)<br>**PM4 / ME:** `0x005ff066` (`v0.102`) *(Adreno 508 has no GPMU)* | Upstream `linux-firmware` redistributable A5xx microcode |
+| **Wi-Fi Regulatory DB (`cfg80211`)** | `/lib/firmware/regulatory.db` (`5,440` B, `eae66b574d87`) + `regulatory.db.p7s` (`1,085` B) | `wireless-regdb` signed database (Alpine `3.21`) | **`2024-09-09`** (package build date) |
+
+### 10.3 On-Chip Peripheral Controller Firmware (Reported via Hardware Buses)
+
+| Hardware Component | Bus / Sysfs Node | Manufacturer & Model | Controller Firmware / Revision | Date Code |
+| :--- | :--- | :--- | :--- | :--- |
+| **Touchscreen Controller** | `i2c-0` (`0-0020` -> `rmi4-00.fn01`) | Synaptics `TD4300test` (integrated BOE TD4300 TDDI) | **Firmware ID `2614868`** (`0x27e634`) | N/A (embedded in RMI4 F01) |
+| **Internal 64 GB eMMC 5.1** | `c0c4000.mmc` (`mmc1:0001`) | SK hynix `HCG8a4` (`manfid 0x000090`, `oemid 0x014a`) | **Firmware rev `0xa2`** (`0xa200000000000000`), `hwrev 0x0` | **`09/2018`** |
+| **microSD Card (Rootfs)** | `c084000.mmc` (`mmc2:1388`) | `USD00` (`manfid 0x00009c`, `oemid 0x534f`) | `fwrev 0x0`, `hwrev 0x1` | **`12/2018`** |
