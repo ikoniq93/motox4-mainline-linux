@@ -1,5 +1,5 @@
 From 19fe29e2906b323e521d27a06de219e8d97ba66a Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: enable
  CS47L35/CS35L35 audio
@@ -10,6 +10,8 @@ output; the CS35L35 boosted speaker/earpiece amp on blsp_i2c2@0x40 with
 1.2 uH boost inductor and active-high reset; q6asmdai MultiMedia1/2;
 and the sdm660 sound card with Speaker, Headphone Jack, Mic Jack, and
 differential CS47L35 input pin routing.
+
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  .../boot/dts/qcom/sdm630-motorola-payton.dtsi | 238 ++++++++++++++++++
  1 file changed, 238 insertions(+)

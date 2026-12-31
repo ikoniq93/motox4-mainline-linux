@@ -1,5 +1,5 @@
 From a3c18aac58aaf0ad105521a3016f6b627a73df7d Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] ASoC: qcom: sm8250: add CS47L35 SLIMbus and CS35L35 c2c amp
  support
@@ -9,6 +9,8 @@ reference gear on SLIMbus backend init, forward sliced codec channel maps
 to QDSP6 SLIMbus CPU DAIs in hw_params, allow flexible 1-2/1-4 channel
 counts on SLIMBUS_0/5, and wire codec-to-codec I2S parameters for the
 CS35L35 boosted speaker amplifier.
+
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  sound/soc/qcom/sm8250.c | 197 +++++++++++++++++++++++++++++++++++++++-
  1 file changed, 196 insertions(+), 1 deletion(-)

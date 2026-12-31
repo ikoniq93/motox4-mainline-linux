@@ -1,5 +1,5 @@
 From f3341338b48152c56e5d48dde2efc74cd0394652 Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Sat, 26 Dec 2026 08:05:12 -0600
 Subject: [PATCH 9/9] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY
  clocks, and CSID2/3
@@ -16,7 +16,7 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
    sit in CAMSS_TOP_GDSC ahead of ISPIF and route dynamically to VFE0..1 rather
    than 1:1 CSID[id]->VFE[id]), and guard NULL camss->genpd on detach.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  .../media/platform/qcom/camss/camss-csiphy.c  |  8 ++++---
  drivers/media/platform/qcom/camss/camss.c     | 21 +++++++++++++++++--

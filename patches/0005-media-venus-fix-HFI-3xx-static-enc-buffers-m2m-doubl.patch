@@ -1,5 +1,5 @@
 From 1063d41c3b6997169d10901ed31da82e680d141f Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Sat, 26 Dec 2026 08:05:10 -0600
 Subject: [PATCH 5/9] media: venus: fix HFI 3xx static enc buffers, m2m
  double-submit, NULL EOS drain, CP IOVA, and H.264 8x8
@@ -33,7 +33,7 @@ Venus 4.4 / VIDEO.VE.4.4-00060, HFI_VERSION_3XX):
    - Default H.264 level to 4.2 and HEVC level to 4.1 instead of 1.0/1 so
      1080p60 encoding works when userspace does not explicitly set a level.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/media/platform/qcom/venus/core.c      |  3 +
  drivers/media/platform/qcom/venus/helpers.c   |  9 +++

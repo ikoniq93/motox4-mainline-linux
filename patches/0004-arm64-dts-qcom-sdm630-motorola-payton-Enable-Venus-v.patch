@@ -1,5 +1,5 @@
 From af849817f95169a2724ea14be87c2e3a8bc15fb6 Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Sat, 26 Dec 2026 08:05:10 -0600
 Subject: [PATCH 4/9] arm64: dts: qcom: sdm630-motorola-payton: Enable Venus
  video codec
@@ -7,7 +7,7 @@ Subject: [PATCH 4/9] arm64: dts: qcom: sdm630-motorola-payton: Enable Venus
 Enable the Qualcomm Venus 4.4 hardware video decoder/encoder node on the
 Motorola Moto X4 (payton) with its board-specific signed firmware path.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi | 5 +++++
  1 file changed, 5 insertions(+)

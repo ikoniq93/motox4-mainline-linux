@@ -1,5 +1,5 @@
 From 689ac6affe54e898323969fe764e88633ddbfc17 Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 09:22:58 -0600
 Subject: [PATCH] iio: qcom_smgr: add cached IIO_CHAN_INFO_RAW support
 
@@ -21,7 +21,7 @@ Verified on hardware (motorola-payton, XT1900-1, SDM630): live Phosh
 auto-rotation works in all four orientations with zero ADSP or DRM
 errors.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/iio/accel/qcom_smgr_accel.c       |  3 ++
  drivers/iio/common/qcom_smgr/qcom_smgr.c  | 65 +++++++++++++++++++++--

@@ -1,5 +1,5 @@
 From fe1636ce46d0624b4bc88d41902e8099c2bb690e Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Wed, 30 Dec 2026 22:32:03 -0600
 Subject: [PATCH 11/11] arm64: dts: qcom: sdm630-motorola-payton: Enable haptics,
  LEDs, NFC, and SAR
@@ -15,7 +15,7 @@ using existing mainline drivers:
 - NXP NCI NFC controller (&blsp_i2c6 @ 0x28, IRQ tlmm 28, EN tlmm 29,
   FIRM tlmm 30, pm660_gpio 4 CLKREQ)
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  .../boot/dts/qcom/sdm630-motorola-payton.dtsi | 114 ++++++++++++++++++
  1 file changed, 114 insertions(+)

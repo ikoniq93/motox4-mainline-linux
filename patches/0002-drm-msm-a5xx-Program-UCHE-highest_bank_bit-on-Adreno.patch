@@ -1,5 +1,5 @@
 From c2429bc6f5a08e558b0fface81b91a7de31996b6 Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Sat, 26 Dec 2026 08:05:10 -0600
 Subject: [PATCH 2/9] drm/msm/a5xx: Program UCHE highest_bank_bit on Adreno 508
 
@@ -17,6 +17,8 @@ launcher icons).
 Include adreno_is_a508() alongside A509, A512, and A540 when writing
 REG_A5XX_UCHE_DBG_ECO_CNTL_2 so hardware macrotiling renders cleanly on
 SDM630 / Adreno 508.
+
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/gpu/drm/msm/adreno/a5xx_gpu.c | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)

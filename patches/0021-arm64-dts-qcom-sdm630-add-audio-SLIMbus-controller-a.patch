@@ -1,5 +1,5 @@
 From e34e2168d7c4e914be123877dc395fa6f74a0f8e Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Fabricio Akio <fabricioakio@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] arm64: dts: qcom: sdm630: add audio SLIMbus controller and
  BAM
@@ -10,6 +10,8 @@ Add disabled nodes for the ADSP-managed audio SLIMbus NGD controller
 Based on sdm660-mainline/linux#278 by Fabricio Akio.
 Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
 Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+Tested-by: Edward Jessen <edwardjessen@gmail.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  arch/arm64/boot/dts/qcom/sdm630.dtsi | 26 ++++++++++++++++++++++++++
  1 file changed, 26 insertions(+)

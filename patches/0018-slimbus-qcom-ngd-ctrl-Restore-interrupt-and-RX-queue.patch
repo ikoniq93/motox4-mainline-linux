@@ -1,5 +1,5 @@
 From 33761d9145bdc113f6fe85fd58ef74ec2c13152f Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Fabricio Akio <fabricioakio@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] slimbus: qcom-ngd-ctrl: Restore interrupt and RX queue setup
  on resume
@@ -11,6 +11,8 @@ SLIMbus replies to time out. Re-program both when NGD_INT_EN reads zero.
 Based on sdm660-mainline/linux#278 by Fabricio Akio.
 Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
 Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+Tested-by: Edward Jessen <edwardjessen@gmail.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/slimbus/qcom-ngd-ctrl.c | 9 +++++++++
  1 file changed, 9 insertions(+)

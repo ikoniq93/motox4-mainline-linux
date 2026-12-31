@@ -1,5 +1,5 @@
 From 51e0acca3b0c6ccf593eace3348f8d9b1a599c5d Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Fabricio Akio <fabricioakio@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:07 -0600
 Subject: [PATCH] clk: qcom: gcc-sdm660: Use floor ops for the QUP SPI clocks
 
@@ -10,6 +10,8 @@ of 50 MHz.
 Based on sdm660-mainline/linux#278 by Fabricio Akio.
 Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
 Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+Tested-by: Edward Jessen <edwardjessen@gmail.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/clk/qcom/gcc-sdm660.c | 16 ++++++++--------
  1 file changed, 8 insertions(+), 8 deletions(-)

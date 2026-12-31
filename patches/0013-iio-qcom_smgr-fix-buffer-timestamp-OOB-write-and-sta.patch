@@ -1,5 +1,5 @@
 From 122c9b743a8a91c3e2f7739b6e9c824591a7ceb1 Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 07:58:21 -0600
 Subject: [PATCH] iio: qcom_smgr: fix buffer timestamp OOB write and stack
  pointer in read_avail
@@ -20,7 +20,7 @@ Verified on hardware (motorola-payton): live buffered reads succeed on
 qcom-smgr-accel (~1g), qcom-smgr-gyro, qcom-smgr-mag, and qcom-smgr-prox
 with zero oops or warnings.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/iio/common/qcom_smgr/qcom_smgr.c | 23 +++++++++++++++--------
  include/linux/iio/common/qcom_smgr.h     |  1 +

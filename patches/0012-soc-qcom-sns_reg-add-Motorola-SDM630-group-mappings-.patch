@@ -1,5 +1,5 @@
 From 92cbf7bb690eaf2c68e75cd87acc2d93da0cc6a1 Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 07:58:21 -0600
 Subject: [PATCH] soc: qcom: sns_reg: add Motorola/SDM630 group mappings and
  fix bounds check
@@ -20,7 +20,7 @@ Verified on hardware (motorola-payton): zero unmapped group warnings,
 zero ADSP crashes, and all sensors (LSM6DS3 accel/gyro, MMC3630KJ mag,
 TMD2725 prox/ALS, Moto Approach) probe and stream cleanly.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/soc/qcom/qcom_sns_reg.c | 22 ++++++++++++++++------
  1 file changed, 16 insertions(+), 6 deletions(-)

@@ -1,5 +1,5 @@
 From 9b3abd292e5e18c65ae4648e10ef014ba0b06d9d Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Fabricio Akio <fabricioakio@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] mfd: madera: Assert reset when requesting the reset GPIO
 
@@ -10,6 +10,8 @@ before power supplies are enabled.
 Based on sdm660-mainline/linux#278 by Fabricio Akio.
 Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
 Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+Tested-by: Edward Jessen <edwardjessen@gmail.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  drivers/mfd/madera-core.c | 11 ++++++++++-
  1 file changed, 10 insertions(+), 1 deletion(-)

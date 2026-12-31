@@ -1,5 +1,5 @@
 From d3e0f57f3a908066d03e33cc5165946180c3e6f2 Mon Sep 17 00:00:00 2001
-From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Sat, 26 Dec 2026 08:05:11 -0600
 Subject: [PATCH 6/9] arm64: dts: qcom: sdm630-motorola-payton: Add WCN3990 PMU
  and enable Bluetooth
@@ -11,7 +11,7 @@ vddxo (pm660_l9), vddrf (pm660_l6), and vddch0 (pm660_l19), and wire
 its LDO outputs to both &wifi and the Bluetooth HCI UART node on
 blsp2_uart1 (3.2 Mbps).
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  .../boot/dts/qcom/sdm630-motorola-payton.dtsi | 59 ++++++++++++++++++-
  1 file changed, 56 insertions(+), 3 deletions(-)

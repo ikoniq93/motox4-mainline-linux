@@ -1,5 +1,5 @@
 From 76056ad92d031213b87ae648177ad9c281d5827d Mon Sep 17 00:00:00 2001
-From: Moto X4 Mainline Builder <builder@motox4.local>
+From: Edward Jessen <edwardjessen@gmail.com>
 Date: Thu, 31 Dec 2026 10:16:08 -0600
 Subject: [PATCH] ASoC: codecs: madera: add SLIMbus stream support for CS47L35
 
@@ -7,6 +7,8 @@ Add a snd-soc-madera-slimbus module that binds to the CS47L35 SLIMbus
 audio device (0x01fa:0x6360) and implements madera_slim_dai_ops with
 lazy logical-address lookup, slim_stream_allocate/prepare/enable/teardown,
 and fixed channel-map reporting for slim1 and slim2.
+
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
  sound/soc/codecs/Kconfig          |   9 +-
  sound/soc/codecs/Makefile         |   2 +

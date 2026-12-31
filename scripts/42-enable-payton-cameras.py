@@ -975,7 +975,7 @@ diff_i2c = subprocess.run(
     cwd=linux_dir, capture_output=True, text=True, check=True,
 ).stdout
 (patches_dir / "0010-media-i2c-add-samsung-s5k2l7-s5k4h8-s5k3p8sp-drivers.patch").write_text(
-    """From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+    """From: Edward Jessen <edwardjessen@gmail.com>
 Subject: [PATCH] media: i2c: Add Samsung S5K2L7, S5K4H8, and S5K3P8SP CSI-2 sensor drivers
 
 Add V4L2 subdev drivers using V4L2_CCI_I2C for the three Samsung ISOCELL
@@ -984,7 +984,7 @@ MIPI CSI-2 RAW10 camera sensors used on the Motorola Moto X4 (payton):
 - S5K4H8 (8 MP rear ultrawide camera, chip ID 0x4088)
 - S5K3P8SP (16 MP front camera, chip ID 0x3108)
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
 """ + diff_i2c
 )
@@ -1386,7 +1386,7 @@ diff_cam_dt = (
     .replace("b/tmp/payton_after_cam.dtsi", "b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi")
 )
 (patches_dir / "0009-arm64-dts-qcom-payton-enable-cameras.patch").write_text(
-    """From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+    """From: Edward Jessen <edwardjessen@gmail.com>
 Subject: [PATCH] arm64: dts: qcom: sdm630-motorola-payton: Enable CAMSS, CCI, and 3 cameras
 
 Enable Qualcomm CCI I2C buses, CAMSS CSI-2/VFE ISP pipeline, PM660/PM660L
@@ -1396,7 +1396,7 @@ Samsung ISOCELL camera sensors on Motorola Moto X4 (payton):
 - Rear Ultrawide: S5K4H8   (8 MP,  cci_i2c1 @ 0x2d -> csiphy0)
 - Front Selfie:   S5K3P8SP (16 MP, cci_i2c1 @ 0x10 -> csiphy2)
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
 """ + diff_cam_dt
 )
@@ -1544,7 +1544,7 @@ diff_camss = subprocess.run(
     cwd=linux_dir, capture_output=True, text=True, check=True,
 ).stdout
 (patches_dir / "0011-media-qcom-camss-fix-sdm660-ispif-csiphy-clkmux-and-csid.patch").write_text(
-    """From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+    """From: Edward Jessen <edwardjessen@gmail.com>
 Subject: [PATCH] media: qcom: camss: Fix SDM630/SDM660 ISPIF, CSIPHY clocks, and CSID2/3
 
 Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
@@ -1559,7 +1559,7 @@ Fix five bugs preventing CSI-2 streaming on SDM630/SDM660 (CAMSS_660):
    sit in CAMSS_TOP_GDSC ahead of ISPIF and route dynamically to VFE0..1 rather
    than 1:1 CSID[id]->VFE[id]), and guard NULL camss->genpd on detach.
 
-Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Signed-off-by: Edward Jessen <edwardjessen@gmail.com>
 ---
 """ + diff_camss
 )
