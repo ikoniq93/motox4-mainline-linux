@@ -1,0 +1,1 @@
+SUBSYSTEM=="iio", ATTR{name}=="qcom-smgr-prox", ENV{PROXIMITY_NEAR_LEVEL}="32768"
