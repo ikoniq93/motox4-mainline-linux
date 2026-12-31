@@ -1,0 +1,40 @@
+From 33761d9145bdc113f6fe85fd58ef74ec2c13152f Mon Sep 17 00:00:00 2001
+From: Moto X4 Mainline Builder <builder@motox4.local>
+Date: Thu, 31 Dec 2026 10:16:08 -0600
+Subject: [PATCH] slimbus: qcom-ngd-ctrl: Restore interrupt and RX queue setup
+ on resume
+
+When the NGD wakes from runtime suspend with its logical address retained,
+NGD_INT_EN and NGD_RX_MSGQ_CFG can be cleared to zero, causing subsequent
+SLIMbus replies to time out. Re-program both when NGD_INT_EN reads zero.
+
+Based on sdm660-mainline/linux#278 by Fabricio Akio.
+Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
+Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+---
+ drivers/slimbus/qcom-ngd-ctrl.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/slimbus/qcom-ngd-ctrl.c b/drivers/slimbus/qcom-ngd-ctrl.c
+index 6e89415712ce..ed6bfc24d954 100644
+--- a/drivers/slimbus/qcom-ngd-ctrl.c
++++ b/drivers/slimbus/qcom-ngd-ctrl.c
+@@ -1203,6 +1203,15 @@ static int qcom_slim_ngd_power_up(struct qcom_slim_ngd_ctrl *ctrl)
+ 			dev_info(ctrl->dev, "Subsys restart: ADSP active framer\n");
+ 			return 0;
+ 		}
++
++		/* The NGD can keep its logical address and lose these */
++		if (!readl_relaxed(ngd->base + NGD_INT_EN)) {
++			writel_relaxed(DEF_NGD_INT_MASK, ngd->base + NGD_INT_EN);
++			rx_msgq = readl_relaxed(ngd->base + NGD_RX_MSGQ_CFG);
++			writel_relaxed(rx_msgq | SLIM_RX_MSGQ_TIMEOUT_VAL,
++				       ngd->base + NGD_RX_MSGQ_CFG);
++		}
++
+ 		qcom_slim_ngd_setup(ctrl);
+ 		return 0;
+ 	}
+-- 
+2.53.0
+

@@ -1,0 +1,95 @@
+From 51e0acca3b0c6ccf593eace3348f8d9b1a599c5d Mon Sep 17 00:00:00 2001
+From: Moto X4 Mainline Builder <builder@motox4.local>
+Date: Thu, 31 Dec 2026 10:16:07 -0600
+Subject: [PATCH] clk: qcom: gcc-sdm660: Use floor ops for the QUP SPI clocks
+
+Round BLSP QUP SPI clock requests down instead of up so peripherals such
+as the Moto X4 CS47L35 codec (26 MHz max) are clocked at 25 MHz instead
+of 50 MHz.
+
+Based on sdm660-mainline/linux#278 by Fabricio Akio.
+Co-developed-by: Fabricio Akio <fabricioakio@gmail.com>
+Signed-off-by: Fabricio Akio <fabricioakio@gmail.com>
+---
+ drivers/clk/qcom/gcc-sdm660.c | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/clk/qcom/gcc-sdm660.c b/drivers/clk/qcom/gcc-sdm660.c
+index 5d00f1fd4d53..8ef4bed8ec3c 100644
+--- a/drivers/clk/qcom/gcc-sdm660.c
++++ b/drivers/clk/qcom/gcc-sdm660.c
+@@ -307,7 +307,7 @@ static struct clk_rcg2 blsp1_qup1_spi_apps_clk_src = {
+ 		.name = "blsp1_qup1_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -335,7 +335,7 @@ static struct clk_rcg2 blsp1_qup2_spi_apps_clk_src = {
+ 		.name = "blsp1_qup2_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -363,7 +363,7 @@ static struct clk_rcg2 blsp1_qup3_spi_apps_clk_src = {
+ 		.name = "blsp1_qup3_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -391,7 +391,7 @@ static struct clk_rcg2 blsp1_qup4_spi_apps_clk_src = {
+ 		.name = "blsp1_qup4_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -466,7 +466,7 @@ static struct clk_rcg2 blsp2_qup1_spi_apps_clk_src = {
+ 		.name = "blsp2_qup1_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -494,7 +494,7 @@ static struct clk_rcg2 blsp2_qup2_spi_apps_clk_src = {
+ 		.name = "blsp2_qup2_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -522,7 +522,7 @@ static struct clk_rcg2 blsp2_qup3_spi_apps_clk_src = {
+ 		.name = "blsp2_qup3_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+@@ -550,7 +550,7 @@ static struct clk_rcg2 blsp2_qup4_spi_apps_clk_src = {
+ 		.name = "blsp2_qup4_spi_apps_clk_src",
+ 		.parent_data = gcc_parent_data_xo_gpll0_gpll0_early_div,
+ 		.num_parents = ARRAY_SIZE(gcc_parent_data_xo_gpll0_gpll0_early_div),
+-		.ops = &clk_rcg2_ops,
++		.ops = &clk_rcg2_floor_ops,
+ 	},
+ };
+ 
+-- 
+2.53.0
+

@@ -29,14 +29,15 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **SAR Proximity** | Semtech `SX9310` (`blsp_i2c2 @ 0x28`, IRQ `tlmm 75`) | `sx9310` (`0011`, `iio:device2`) | Probed cleanly (4 IIO channels `in_proximity0..3_comb` exposed) |
 | **NFC** | NXP NCI (`blsp_i2c6 @ 0x28`, IRQ `28`, EN `29`, FIRM `30`, `pm660_gpio 4`) | `nxp-nci_i2c` (`0011`, `nfc0` / `rfkill0`) | Probed cleanly (unblocked; userspace `neard` / `nfcd` not yet installed) |
 | **ADSP Sensors** | `LSM6DS3` Accel/Gyro, `MMC3630KJ` Mag, `TMD2725` Prox/ALS, Moto Approach | `qcom_sns_reg` (`0012`) + `qcom_smgr` (`0013`–`0015`) + `iio-sensor-proxy` | Working (all 4 IIO streams, live Phosh auto-rotation across all 4 orientations, and optical proximity `0`/`65536` via `PROXIMITY_NEAR_LEVEL=32768`) |
+| **Audio** | Cirrus Logic `CS47L35` (`spi@c1b7000` + `slim@151c0000`) + `CS35L35` amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | `madera-spi`, `cs47l35`, `madera-slimbus` (`0019`), `cs35l35`, `sm8250` (`0020`), `slim-qcom-ngd-ctrl` (`0018`), ALSA UCM2 + PulseAudio | Working (speaker/earpiece, internal mic, and Phosh audio/volume controls verified; 3.5 mm jack auto-detect pending `madera-extcon`) |
 
 ### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
 
 | Subsystem | Hardware on `motorola-payton` | Current Status & Blocker / Next Step |
 | :--- | :--- | :--- |
 | **4G LTE Mobile Data (`wwan0`)** | Qualcomm **`IPA v2.6L`** (`0x14780000` + BAM `@ 0x14784000`) | Not yet working — mainline `qcom_ipa` only supports GSI-based IPA v3.1+; needs BAM-DMA transport + IPA v2.6L offsets (also required for `ModemManager` net-port binding). |
-| **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires Audio bring-up below plus an open-source Qualcomm QMI VoLTE/IMS userspace stack. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
-| **Audio (Speakers / Mic / Jack)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` + `slim@15240000`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | Not yet enabled — mainline codec, amp, SLIMbus, and Q6AFE/ASM/ADM drivers exist; needs DT wiring, `sdm660-madera` ASoC card glue, and ALSA UCM2 profiles. |
+| **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires an open-source Qualcomm QMI VoLTE/IMS stack and voice DAI routing. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
+| **Audio Extras (Jack Detect / Secondary Mics)** | Cirrus Logic `CS47L35` `accdet` + secondary/headset mics | Speaker/earpiece, headphones (manual port switch), internal mic, and PulseAudio UCM2 work (`0016`–`0022`). Remaining: 3.5 mm jack auto-detection (no mainline `madera-extcon`), headset/secondary mics, and voice-call routing. |
 | **NFC Userspace Stack** | NXP NCI (`nfc0`) | Kernel driver probes cleanly (`0011`); install/configure `neard` or `nfcd` + verify `BBCLK3` tag polling. |
 | **Fingerprint Reader** | FPC **`FPC1020`** (`irq = tlmm 72`) | Blocked — SPI bus is XPU-locked to TrustZone (`fpctzappfingerprint.mbn` via QSEECOM). |
 | **USB-C OTG Host & Deep Suspend** | `dwc3@a800000` + PM660 Type-C / RPM sleep | Peripheral mode + fast charging work; OTG host VBUS/role-switch and deep screen-off RPM suspend tuning remain. |
@@ -62,7 +63,15 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `0013` — `iio: qcom_smgr`: Copy report samples into an 8-byte aligned 24-byte buffer for `iio_push_to_buffers_with_ts()` (fixing an OOB timestamp write into `samples[1]`) and move `samp_freq_vals[3]` out of stack into `struct qcom_smgr_iio_priv`.
   * `0014` — `iio: qcom_smgr`: Add cached `IIO_CHAN_INFO_RAW` (`in_*_raw`) sysfs support across `qcom_smgr` and its 5 client drivers so `iio-sensor-proxy` drives live Phosh auto-rotation (`iio-poll-accel`) and proximity detection (`iio-poll-proximity`).
   * `0015` — `iio: qcom_smgr`: Keep on-change `SNS_SMGR_SENSOR_TYPE_PROX_LIGHT` armed across raw polls with a 2 s `delayed_work` idle shutoff (`system_dfl_wq`) so `TMD2725` reports live `far`/`near` transitions (`0` ↔ `65536`) to `iio-sensor-proxy`.
+  * `0016` — `clk: qcom: gcc-sdm660`: Use `clk_rcg2_floor_ops` for all 8 BLSP QUP SPI clocks so `CS47L35` (26 MHz max) clocks at 25 MHz instead of 50 MHz (based on `sdm660-mainline/linux#278`).
+  * `0017` — `mfd: madera`: Request `/RESET` with `GPIOD_ASIS` and explicitly assert physical low regardless of DT polarity (based on `sdm660-mainline/linux#278`).
+  * `0018` — `slimbus: qcom-ngd-ctrl`: Restore `NGD_INT_EN` and `NGD_RX_MSGQ_CFG` on runtime resume when logical address is retained (based on `sdm660-mainline/linux#278`).
+  * `0019` — `ASoC: codecs: madera`: Add `snd-soc-madera-slimbus` stream driver binding `0x01fa:0x6360` (`CS47L35`) with `madera_slim_dai_ops` and channel-map reporting.
+  * `0020` — `ASoC: qcom: sm8250`: Add `CS47L35` FLL1/SYSCLK/DSPCLK/OPCLK init, SLIMbus channel-map forwarding, flexible channel fixups, and `CS35L35` codec-to-codec I2S link support.
+  * `0021` — `arm64: dts: qcom: sdm630`: Add disabled audio SLIMbus NGD controller (`151c0000`) and BAM (`15184000`) nodes (based on `sdm660-mainline/linux#278`).
+  * `0022` — `arm64: dts: qcom: payton`: Enable `CS47L35` (`blsp_spi7` + `slim_ngd` + `gpio3` push-pull `OPCLK`), `CS35L35` (`blsp_i2c2@0x40`, `1.2 µH` boost inductor, active-high reset), `q6asmdai` `MultiMedia1`/`2`, and `&sound` card routing.
 * **[`build/81-motox4-proximity.rules`](build/81-motox4-proximity.rules)** — Udev rule setting `PROXIMITY_NEAR_LEVEL=32768` for `qcom-smgr-prox` (`TMD2725`).
+* **[`build/ucm2/`](build/ucm2/)** — ALSA UCM2 profiles (`Motorola-Moto-X4.conf`, `HiFi.conf`) exposing `Speaker`, `Earpiece`, `Headphones`, and `Mic` (`MultiMedia1` playback / `MultiMedia2` capture) to PulseAudio and Phosh.
 * **[`build/motorola,payton-boe.ini`](build/motorola,payton-boe.ini)** — Megapixels `1.8.2` camera pipeline configuration (`GRBG10P` across all three sensors).
 * **[`scripts/`](scripts/)** — Build, rootfs, userspace patch, and defensive flashing tools:
   * `20-build-persistent-rootfs.sh` — Builds the persistent Alpine `3.21` rootfs for microSD (`LABEL=motox4_root`).

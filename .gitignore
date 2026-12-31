@@ -1,6 +1,8 @@
 # Large / binary / device-specific artifacts & proprietary dumps
 build/*
 !build/motorola,payton-boe.ini
+!build/81-motox4-proximity.rules
+!build/ucm2/
 device-dump/
 firmware/
 vendor-blobs/
