@@ -28,7 +28,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **Flash / Torch & LED** | PM660L Dual Flash (`leds@d300`) + Front Flash + PWM Charging LED (`leds@d000`) | `leds-qcom-flash` + `leds-qcom-lpg` (`0011`) | Working (`white:flash-0`, `white:flash-1`, `white:charging` sysfs verified) |
 | **SAR Proximity** | Semtech `SX9310` (`blsp_i2c2 @ 0x28`, IRQ `tlmm 75`) | `sx9310` (`0011`, `iio:device2`) | Probed cleanly (4 IIO channels `in_proximity0..3_comb` exposed) |
 | **NFC** | NXP NCI (`blsp_i2c6 @ 0x28`, IRQ `28`, EN `29`, FIRM `30`, `pm660_gpio 4`) | `nxp-nci_i2c` (`0011`, `nfc0` / `rfkill0`) | Probed cleanly (unblocked; userspace `neard` / `nfcd` not yet installed) |
-| **ADSP Sensors** | `LSM6DS3` Accel/Gyro, `MMC3630KJ` Mag, `TMD2725` Prox/ALS, Moto Approach | `qcom_sns_reg` (`0012`) + `qcom_smgr` (`0013`, `0014`) + `iio-sensor-proxy` | Working (all 4 IIO streams + live Phosh auto-rotation across all 4 orientations; `iio-poll-proximity` detected) |
+| **ADSP Sensors** | `LSM6DS3` Accel/Gyro, `MMC3630KJ` Mag, `TMD2725` Prox/ALS, Moto Approach | `qcom_sns_reg` (`0012`) + `qcom_smgr` (`0013`–`0015`) + `iio-sensor-proxy` | Working (all 4 IIO streams, live Phosh auto-rotation across all 4 orientations, and optical proximity `0`/`65536` via `PROXIMITY_NEAR_LEVEL=32768`) |
 
 ### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
 
@@ -46,7 +46,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 ## Repository Layout
 
 * **[`HARDWARE_REPORT.md`](HARDWARE_REPORT.md)** — Complete hardware documentation, downstream DT/firmware analysis, and bring-up notes.
-* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, `0011` in PR `#308`, `0012`–`0013` in PR `#309`, plus `0010` and `0014` on `motox4-modem-gps`):
+* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, `0011` in PR `#308`, `0012`–`0013` in PR `#309`, plus `0010` and `0014`–`0015` on `motox4-modem-gps`):
   * `0001` — `iommu/arm-smmu-qcom`: Clamp SDM630 `A2NOC` SMMU context banks (`11 -> 7`) to match QHEE Stage-2 mappings.
   * `0002` — `drm/msm/a5xx`: Program `UCHE` highest-bank-bit on Adreno 508.
   * `0003` — `drm/msm/a5xx`: Raise Adreno 508 `inactive_period` to `250 ms`.
@@ -61,6 +61,8 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `0012` — `soc: qcom: sns_reg`: Add 10 missing Motorola/`payton` registry groups (`1011`, `2710`, `3330`, `3331`, `10000`–`10004`, `10007`), fix 4 truncated sizes (`20`/`2980` → `0x7e`, `1000`/`1001` → `0x0f`), and fix the `>=` → `>` bounds check that otherwise causes an `SNS_USAM` ADSP fatal crash.
   * `0013` — `iio: qcom_smgr`: Copy report samples into an 8-byte aligned 24-byte buffer for `iio_push_to_buffers_with_ts()` (fixing an OOB timestamp write into `samples[1]`) and move `samp_freq_vals[3]` out of stack into `struct qcom_smgr_iio_priv`.
   * `0014` — `iio: qcom_smgr`: Add cached `IIO_CHAN_INFO_RAW` (`in_*_raw`) sysfs support across `qcom_smgr` and its 5 client drivers so `iio-sensor-proxy` drives live Phosh auto-rotation (`iio-poll-accel`) and proximity detection (`iio-poll-proximity`).
+  * `0015` — `iio: qcom_smgr`: Keep on-change `SNS_SMGR_SENSOR_TYPE_PROX_LIGHT` armed across raw polls with a 2 s `delayed_work` idle shutoff (`system_dfl_wq`) so `TMD2725` reports live `far`/`near` transitions (`0` ↔ `65536`) to `iio-sensor-proxy`.
+* **[`build/81-motox4-proximity.rules`](build/81-motox4-proximity.rules)** — Udev rule setting `PROXIMITY_NEAR_LEVEL=32768` for `qcom-smgr-prox` (`TMD2725`).
 * **[`build/motorola,payton-boe.ini`](build/motorola,payton-boe.ini)** — Megapixels `1.8.2` camera pipeline configuration (`GRBG10P` across all three sensors).
 * **[`scripts/`](scripts/)** — Build, rootfs, userspace patch, and defensive flashing tools:
   * `20-build-persistent-rootfs.sh` — Builds the persistent Alpine `3.21` rootfs for microSD (`LABEL=motox4_root`).
