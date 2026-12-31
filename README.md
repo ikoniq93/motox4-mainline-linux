@@ -28,6 +28,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **Flash / Torch & LED** | PM660L Dual Flash (`leds@d300`) + Front Flash + PWM Charging LED (`leds@d000`) | `leds-qcom-flash` + `leds-qcom-lpg` (`0011`) | Working (`white:flash-0`, `white:flash-1`, `white:charging` sysfs verified) |
 | **SAR Proximity** | Semtech `SX9310` (`blsp_i2c2 @ 0x28`, IRQ `tlmm 75`) | `sx9310` (`0011`, `iio:device2`) | Probed cleanly (4 IIO channels `in_proximity0..3_comb` exposed) |
 | **NFC** | NXP NCI (`blsp_i2c6 @ 0x28`, IRQ `28`, EN `29`, FIRM `30`, `pm660_gpio 4`) | `nxp-nci_i2c` (`0011`, `nfc0` / `rfkill0`) | Probed cleanly (unblocked; userspace `neard` / `nfcd` not yet installed) |
+| **ADSP Sensors** | `LSM6DS3` Accel/Gyro, `MMC3630KJ` Mag, `TMD2725` Prox/ALS, Moto Approach | `qcom_sns_reg` (`0012`) + `qcom_smgr` (`0013`) + `sns.reg` | Working (all 4 IIO streams verified live on cold boot; `iio-sensor-proxy` needs trigger/raw polling follow-up for Phosh auto-rotate) |
 
 ### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
 
@@ -36,7 +37,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **4G LTE Mobile Data (`wwan0`)** | Qualcomm **`IPA v2.6L`** (`0x14780000` + BAM `@ 0x14784000`) | Not yet working — mainline `qcom_ipa` only supports GSI-based IPA v3.1+; needs BAM-DMA transport + IPA v2.6L offsets (also required for `ModemManager` net-port binding). |
 | **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires Audio bring-up below plus an open-source Qualcomm QMI VoLTE/IMS userspace stack. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
 | **Audio (Speakers / Mic / Jack)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` + `slim@15240000`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | Not yet enabled — mainline codec, amp, SLIMbus, and Q6AFE/ASM/ADM drivers exist; needs DT wiring, `sdm660-madera` ASoC card glue, and ALSA UCM2 profiles. |
-| **ADSP Sensors (IMU / ALS / Prox)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) | Not yet enabled — requires DT `fastrpc` under `&adsp` + `libssc` / `iio-sensor-proxy`. (`SX9310` SAR is enabled in `0011`.) |
+| **Phosh Auto-Rotate (`iio-sensor-proxy`)** | `qcom-smgr-accel` (`LSM6DS3` via `qcom_smgr`) | Live buffered IIO reads work (`0012`, `0013`); `iio-sensor-proxy` `3.5` falls back to poll mode without a trigger / `read_raw` accel sysfs attributes. |
 | **NFC Userspace Stack** | NXP NCI (`nfc0`) | Kernel driver probes cleanly (`0011`); install/configure `neard` or `nfcd` + verify `BBCLK3` tag polling. |
 | **Fingerprint Reader** | FPC **`FPC1020`** (`irq = tlmm 72`) | Blocked — SPI bus is XPU-locked to TrustZone (`fpctzappfingerprint.mbn` via QSEECOM). |
 | **USB-C OTG Host & Deep Suspend** | `dwc3@a800000` + PM660 Type-C / RPM sleep | Peripheral mode + fast charging work; OTG host VBUS/role-switch and deep screen-off RPM suspend tuning remain. |
@@ -46,7 +47,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 ## Repository Layout
 
 * **[`HARDWARE_REPORT.md`](HARDWARE_REPORT.md)** — Complete hardware documentation, downstream DT/firmware analysis, and bring-up notes.
-* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, plus `0010`–`0011` on `motox4-modem-gps`):
+* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, `0011` in PR `#308`, plus `0010`, `0012`–`0013` on `motox4-modem-gps`):
   * `0001` — `iommu/arm-smmu-qcom`: Clamp SDM630 `A2NOC` SMMU context banks (`11 -> 7`) to match QHEE Stage-2 mappings.
   * `0002` — `drm/msm/a5xx`: Program `UCHE` highest-bank-bit on Adreno 508.
   * `0003` — `drm/msm/a5xx`: Raise Adreno 508 `inactive_period` to `250 ms`.
@@ -58,6 +59,8 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `0009` — `media: qcom: camss`: Fix `CAMSS_660` ISPIF allocation, CSIPHY clock mux & rates, timer clock preservation, and CSID parent ops.
   * `0010` — `soc: qcom: mmi_unit_info`: Populate Motorola `SMEM_ID_VENDOR0` (`134`) unit info (`struct mmi_unit_info` v3) from `/chosen` and `androidboot.*` so Hexagon MPSS unlocks `dhob.bin` RF calibration and selects the `payton` RF card.
   * `0011` — `arm64: dts: qcom: payton`: Enable PM660 ERM haptics (`&pm660_haptics`), PM660L dual rear flash/torch + front flash (`&pm660l_flash`), white front charging LED (`&pm660l_lpg`), Semtech `SX9310` SAR (`&blsp_i2c2`), and NXP NCI NFC (`&blsp_i2c6`).
+  * `0012` — `soc: qcom: sns_reg`: Add 10 missing Motorola/`payton` registry groups (`1011`, `2710`, `3330`, `3331`, `10000`–`10004`, `10007`), fix 4 truncated sizes (`20`/`2980` → `0x7e`, `1000`/`1001` → `0x0f`), and fix the `>=` → `>` bounds check that otherwise causes an `SNS_USAM` ADSP fatal crash.
+  * `0013` — `iio: qcom_smgr`: Copy report samples into an 8-byte aligned 24-byte buffer for `iio_push_to_buffers_with_ts()` (fixing an OOB timestamp write into `samples[1]`) and move `samp_freq_vals[3]` out of stack into `struct qcom_smgr_iio_priv`.
 * **[`build/motorola,payton-boe.ini`](build/motorola,payton-boe.ini)** — Megapixels `1.8.2` camera pipeline configuration (`GRBG10P` across all three sensors).
 * **[`scripts/`](scripts/)** — Build, rootfs, userspace patch, and defensive flashing tools:
   * `20-build-persistent-rootfs.sh` — Builds the persistent Alpine `3.21` rootfs for microSD (`LABEL=motox4_root`).
