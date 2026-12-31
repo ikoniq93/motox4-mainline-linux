@@ -1,0 +1,189 @@
+From fe1636ce46d0624b4bc88d41902e8099c2bb690e Mon Sep 17 00:00:00 2001
+From: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 22:32:03 -0600
+Subject: [PATCH 11/11] arm64: dts: qcom: sdm630-motorola-payton: Enable haptics,
+ LEDs, NFC, and SAR
+
+Enable four additional onboard peripherals on Motorola Moto X4 (payton)
+using existing mainline drivers:
+- PM660 ERM haptics vibrator (&pm660_haptics, direct play, square wave)
+- PM660L dual-channel rear camera flash/torch (led-0, 1.5 A) and front
+  selfie flash (led-1, 750 mA) via &pm660l_flash
+- PM660L white front charging LED (ch 3) via &pm660l_lpg
+- Semtech SX9310 capacitive SAR proximity sensor (&blsp_i2c2 @ 0x28,
+  IRQ tlmm 75, vreg_l8b_3p3 + vreg_l13a_1p8)
+- NXP NCI NFC controller (&blsp_i2c6 @ 0x28, IRQ tlmm 28, EN tlmm 29,
+  FIRM tlmm 30, pm660_gpio 4 CLKREQ)
+
+Signed-off-by: ikoniq <7425257+ikoniq93@users.noreply.github.com>
+---
+ .../boot/dts/qcom/sdm630-motorola-payton.dtsi | 114 ++++++++++++++++++
+ 1 file changed, 114 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+index a6bcf7385d18..a60efa49dc6d 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630-motorola-payton.dtsi
+@@ -6,6 +6,7 @@
+ #include <dt-bindings/arm/qcom,ids.h>
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
+ #include <dt-bindings/clock/qcom,mmcc-sdm660.h>
+ #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
+ #include "sdm630.dtsi"
+@@ -249,6 +250,43 @@ bluetooth {
+ 	};
+ };
+ 
++&blsp_i2c2 {
++	status = "okay";
++
++	proximity@28 {
++		compatible = "semtech,sx9310";
++		reg = <0x28>;
++		#io-channel-cells = <1>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <75 IRQ_TYPE_LEVEL_LOW>;
++
++		vdd-supply = <&vreg_l8b_3p3>;
++		svdd-supply = <&vreg_l13a_1p8>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&sx9310_irq_default>;
++	};
++};
++
++&blsp_i2c6 {
++	status = "okay";
++
++	nfc@28 {
++		compatible = "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <28 IRQ_TYPE_EDGE_RISING>;
++
++		enable-gpios = <&tlmm 29 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 30 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&nfc_default &nfc_clk_req_n>;
++	};
++};
++
+ &mdss {
+ 	status = "okay";
+ };
+@@ -294,10 +332,53 @@ &pm660_fg {
+ 	status = "okay";
+ };
+ 
++&pm660_gpios {
++	nfc_clk_req_n: nfc-clkreq-n-state {
++		pins = "gpio4";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		bias-disable;
++		input-enable;
++		power-source = <1>;
++	};
++};
++
++&pm660_haptics {
++	qcom,actuator-type = <HAP_TYPE_ERM>;
++	qcom,play-mode = <HAP_PLAY_DIRECT>;
++	qcom,wave-play-rate-us = <6667>;
++	qcom,wave-shape = <HAP_WAVE_SQUARE>;
++
++	status = "okay";
++};
++
+ &pm660_rradc {
+ 	status = "okay";
+ };
+ 
++&pm660l_flash {
++	status = "okay";
++
++	led-0 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_WHITE>;
++		function-enumerator = <0>;
++		led-sources = <1>, <2>;
++		led-max-microamp = <300000>;
++		flash-max-microamp = <1500000>;
++		flash-max-timeout-us = <1280000>;
++	};
++
++	led-1 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_WHITE>;
++		function-enumerator = <1>;
++		led-sources = <3>;
++		led-max-microamp = <300000>;
++		flash-max-microamp = <750000>;
++		flash-max-timeout-us = <1280000>;
++	};
++};
++
+ &pm660l_gpios {
+ 	cam1_vdig_default: cam1-vdig-default-state {
+ 		pins = "gpio3";
+@@ -330,6 +411,20 @@ vol_up_default: vol-up-default-state {
+ 	};
+ };
+ 
++&pm660l_lpg {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	qcom,power-source = <1>;
++
++	status = "okay";
++
++	led@3 {
++		reg = <3>;
++		color = <LED_COLOR_ID_WHITE>;
++		function = LED_FUNCTION_CHARGING;
++	};
++};
++
+ &pm660l_wled {
+ 	qcom,cabc;
+ 	qcom,enabled-strings = <0 1 2>;
+@@ -413,6 +508,11 @@ vreg_l7b_3p125: l7 {
+ 			regulator-max-microvolt = <3125000>;
+ 		};
+ 
++		vreg_l8b_3p3: l8 {
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3400000>;
++		};
++
+ 		vreg_bob: bob {
+ 			regulator-min-microvolt = <3300000>;
+ 			regulator-max-microvolt = <3600000>;
+@@ -573,6 +673,20 @@ cam_front_reset_default: cam-front-reset-default-state {
+ 		bias-disable;
+ 	};
+ 
++	nfc_default: nfc-default-state {
++		pins = "gpio28", "gpio29", "gpio30", "gpio31";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	sx9310_irq_default: sx9310-irq-default-state {
++		pins = "gpio75";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
+ 	panel_reset_active: panel-reset-active-state {
+ 		pins = "gpio53";
+ 		function = "gpio";
+-- 
+2.53.0
+

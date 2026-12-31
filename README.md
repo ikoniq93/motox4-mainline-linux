@@ -24,6 +24,10 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **Front Selfie Camera** | Samsung `S5K3P8SP` (16 MP f/2.0 `GRBG10P`, fixed-focus) | `qcom-camss` + `s5k3p8sp` (`0007`, `0008`) | Working (30 FPS preview + display flash, 16 MP capture) |
 | **4G LTE Baseband** | Qualcomm Hexagon MPSS + `SDR660` (`rfc_sdr660_payton_na_*`) | `qcom_q6v5_mss` + `mmi_unit_info` (`0010`) + patched `rmtfs` (`44`) & `tqftpserv` (`45`) | Working (`Mode: 'online'`, all 17 NA LTE bands, SIM-less 4G LTE cell camp & network scan; SDM630 IPA v2.6L packet data N/A in mainline) |
 | **GPS / GNSS** | Qualcomm `SDR660` Multi-Constellation GNSS (`GPS` + `GLONASS`) | `motox4-gnss` (`QMI LOC` v2 over `qrtr://0` -> `/var/run/gnss-share.sock`) | Working (`13+` tracked SVs, `3–4 m` 3D fix accuracy, on-demand GeoClue NMEA stream) |
+| **Haptics / Vibrator** | PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`) | `qcom-pmi8998-haptics` (`0011`) + `feedbackd` | Working (`spmi_haptics`, `/dev/input/event3`, `EVIOCSFF` rumble verified) |
+| **Flash / Torch & LED** | PM660L Dual Flash (`leds@d300`) + Front Flash + PWM Charging LED (`leds@d000`) | `leds-qcom-flash` + `leds-qcom-lpg` (`0011`) | Working (`white:flash-0`, `white:flash-1`, `white:charging` sysfs verified) |
+| **SAR Proximity** | Semtech `SX9310` (`blsp_i2c2 @ 0x28`, IRQ `tlmm 75`) | `sx9310` (`0011`, `iio:device2`) | Probed cleanly (4 IIO channels `in_proximity0..3_comb` exposed) |
+| **NFC** | NXP NCI (`blsp_i2c6 @ 0x28`, IRQ `28`, EN `29`, FIRM `30`, `pm660_gpio 4`) | `nxp-nci_i2c` (`0011`, `nfc0` / `rfkill0`) | Probed cleanly (unblocked; userspace `neard` / `nfcd` not yet installed) |
 
 ### Known Gaps & Remaining Peripherals (See [`HARDWARE_REPORT.md` §9](HARDWARE_REPORT.md#9-known-gaps-hardware-limitations--future-bring-up-roadmap) for Full Bus/GPIO/Driver Specs)
 
@@ -32,10 +36,8 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 | **4G LTE Mobile Data (`wwan0`)** | Qualcomm **`IPA v2.6L`** (`0x14780000` + BAM `@ 0x14784000`) | Not yet working — mainline `qcom_ipa` only supports GSI-based IPA v3.1+; needs BAM-DMA transport + IPA v2.6L offsets (also required for `ModemManager` net-port binding). |
 | **Voice Calls & VoLTE** | Hexagon MPSS `VOICE` + Audio DSP + IMS | Not yet working — requires Audio bring-up below plus an open-source Qualcomm QMI VoLTE/IMS userspace stack. (Control-plane QMI & SMS `WMS` work over `qrtr://0`.) |
 | **Audio (Speakers / Mic / Jack)** | Cirrus Logic **Madera `CS47L35`** (`spi@c1b7000` + `slim@15240000`) + **`CS35L35`** amp (`i2c@c176000 @ 0x40`) + QDSP6 ADSP | Not yet enabled — mainline codec, amp, SLIMbus, and Q6AFE/ASM/ADM drivers exist; needs DT wiring, `sdm660-madera` ASoC card glue, and ALSA UCM2 profiles. |
-| **Haptics / Vibrator** | PM660 SPMI ERM Haptics (`qcom,haptic@c000` on USID `1`) | Not yet enabled — quick DT enablement via mainline `qcom-spmi-haptics`. |
-| **Camera Flash / Torch & RGB LED** | PM660L Dual Flash (`leds@d300`) + PWM Charging LED (`leds@d000`) | Not yet enabled — quick DT enablement via mainline `leds-qcom-flash` & `leds-qcom-lpg` (+ V4L2 flash link to `s5k2l7`). |
-| **Sensors (IMU / ALS / Prox / SAR)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) + Semtech **`SX9310`** SAR (`i2c@c176000 @ 0x28`) | Not yet enabled — `SX9310` uses mainline `sx9310`; IMU/ALS/Proximity require DT `fastrpc` under `&adsp` + `libssc` / `iio-sensor-proxy`. |
-| **NFC** | NXP NCI (`nq@28` on `i2c@c1b6000 @ 0x28`, `BBCLK3`) | Not yet enabled — mainline `nxp-nci-i2c` driver exists; needs DT node on `blsp2_i2c2`. |
+| **ADSP Sensors (IMU / ALS / Prox)** | ADSP Sensor Core (`qcom,msm-ssc-sensors` over FastRPC) | Not yet enabled — requires DT `fastrpc` under `&adsp` + `libssc` / `iio-sensor-proxy`. (`SX9310` SAR is enabled in `0011`.) |
+| **NFC Userspace Stack** | NXP NCI (`nfc0`) | Kernel driver probes cleanly (`0011`); install/configure `neard` or `nfcd` + verify `BBCLK3` tag polling. |
 | **Fingerprint Reader** | FPC **`FPC1020`** (`irq = tlmm 72`) | Blocked — SPI bus is XPU-locked to TrustZone (`fpctzappfingerprint.mbn` via QSEECOM). |
 | **USB-C OTG Host & Deep Suspend** | `dwc3@a800000` + PM660 Type-C / RPM sleep | Peripheral mode + fast charging work; OTG host VBUS/role-switch and deep screen-off RPM suspend tuning remain. |
 
@@ -44,7 +46,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 ## Repository Layout
 
 * **[`HARDWARE_REPORT.md`](HARDWARE_REPORT.md)** — Complete hardware documentation, downstream DT/firmware analysis, and bring-up notes.
-* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, plus `0010` on `motox4-modem-gps`):
+* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, plus `0010`–`0011` on `motox4-modem-gps`):
   * `0001` — `iommu/arm-smmu-qcom`: Clamp SDM630 `A2NOC` SMMU context banks (`11 -> 7`) to match QHEE Stage-2 mappings.
   * `0002` — `drm/msm/a5xx`: Program `UCHE` highest-bank-bit on Adreno 508.
   * `0003` — `drm/msm/a5xx`: Raise Adreno 508 `inactive_period` to `250 ms`.
@@ -55,6 +57,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
   * `0008` — `media: i2c`: Add V4L2 CCI subdev drivers for Samsung `S5K2L7` (+ `AK7371` VCM), `S5K4H8`, and `S5K3P8SP`.
   * `0009` — `media: qcom: camss`: Fix `CAMSS_660` ISPIF allocation, CSIPHY clock mux & rates, timer clock preservation, and CSID parent ops.
   * `0010` — `soc: qcom: mmi_unit_info`: Populate Motorola `SMEM_ID_VENDOR0` (`134`) unit info (`struct mmi_unit_info` v3) from `/chosen` and `androidboot.*` so Hexagon MPSS unlocks `dhob.bin` RF calibration and selects the `payton` RF card.
+  * `0011` — `arm64: dts: qcom: payton`: Enable PM660 ERM haptics (`&pm660_haptics`), PM660L dual rear flash/torch + front flash (`&pm660l_flash`), white front charging LED (`&pm660l_lpg`), Semtech `SX9310` SAR (`&blsp_i2c2`), and NXP NCI NFC (`&blsp_i2c6`).
 * **[`build/motorola,payton-boe.ini`](build/motorola,payton-boe.ini)** — Megapixels `1.8.2` camera pipeline configuration (`GRBG10P` across all three sensors).
 * **[`scripts/`](scripts/)** — Build, rootfs, userspace patch, and defensive flashing tools:
   * `20-build-persistent-rootfs.sh` — Builds the persistent Alpine `3.21` rootfs for microSD (`LABEL=motox4_root`).
