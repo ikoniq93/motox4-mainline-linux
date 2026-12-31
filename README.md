@@ -46,7 +46,7 @@ See **[HARDWARE_REPORT.md](HARDWARE_REPORT.md)** for the full hardware profile, 
 ## Repository Layout
 
 * **[`HARDWARE_REPORT.md`](HARDWARE_REPORT.md)** — Complete hardware documentation, downstream DT/firmware analysis, and bring-up notes.
-* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, `0011` in PR `#308`, `0012`–`0013` in PR `#309`, plus `0010` and `0014`–`0015` on `motox4-modem-gps`):
+* **[`patches/`](patches/)** — Kernel patches for `sdm660-mainline/linux` (`0001`–`0003` in PR `#292`, `0004`–`0005` in PR `#305`, `0006` in PR `#306`, `0007`–`0009` in PR `#307`, `0011` in PR `#308`, `0012`–`0013` in PR `#309`, `0014`–`0015` in PR `#310`, plus `0010` on `motox4-modem-gps`):
   * `0001` — `iommu/arm-smmu-qcom`: Clamp SDM630 `A2NOC` SMMU context banks (`11 -> 7`) to match QHEE Stage-2 mappings.
   * `0002` — `drm/msm/a5xx`: Program `UCHE` highest-bank-bit on Adreno 508.
   * `0003` — `drm/msm/a5xx`: Raise Adreno 508 `inactive_period` to `250 ms`.
